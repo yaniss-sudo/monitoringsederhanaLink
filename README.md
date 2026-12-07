@@ -1,149 +1,166 @@
-# Web Pelanggan — landing page, pesan voucher, cek sisa waktu
+# WIDS Shop — Web Pelanggan & Pemesanan Voucher Wi-Fi
 
-Aplikasi Laravel **terpisah** dari dasbor WIDS. Pelanggan bisa melihat paket, memesan voucher,
-membayar, menerima kode voucher, dan mengecek sisa waktu. Admin mengonfirmasi pembayaran dari
-panel kecil di aplikasi ini.
+Aplikasi Laravel **terpisah** dari **OVERSEE** (dasbor administrator & mesin WIDS) yang berfungsi sebagai etalase pelanggan dan kasir ringan. Pelanggan dapat melihat paket, memesan voucher, mengunggah bukti bayar langsung di dalam *captive portal*, menerima kode voucher, dan mengecek sisa waktu aktif.
 
 ```
- Pelanggan (HP) ──► [ Web pelanggan :8080 ]  ──(server ke server, Bearer WIDS_SHOP_API_KEY)──►  [ Dasbor WIDS :8000 ]
-                     • landing & paket                                                           • /api/shop/vouchers
-                     • pesanan + pembayaran manual                                               • tabel vouchers (sumber kebenaran)
-                     • cek sisa waktu                                                            • portal login voucher + ESP32
-                     • panel admin (DB sendiri)
+ Pelanggan (HP) ──► [ WIDS Shop :8080 ]  ──(server ke server, Bearer WIDS_SHOP_API_KEY)──►  [ OVERSEE :8000 ]
+ • Landing & katalog paket                                                                 • POST /api/shop/vouchers
+ • Pesanan & upload bukti bayar lokal                                                      • GET  /api/shop/vouchers/{code}
+ • Tombol Login Wi-Fi otomatis                                                             • Tabel vouchers (sumber kebenaran)
+ • Cek sisa waktu voucher                                                                  • Portal login /hotspot/login & ESP32
+ • Panel kasir /admin (SQLite sendiri)
 ```
 
-Pembagian tugas:
+## Pembagian Tugas Sistem
 
-| Data | Disimpan di |
+| Data & Peran | Disimpan & Dikelola di |
 |---|---|
-| Paket, pesanan, akun admin toko | database web pelanggan (SQLite sendiri) |
-| Voucher (kode, masa aktif, MAC pengguna) | dasbor WIDS |
+| Katalog paket, data pesanan, bukti transfer, akun kasir/admin toko | **WIDS Shop (`:8080`)** — SQLite sendiri |
+| Kode voucher, masa aktif, penguncian MAC perangkat, kebijakan router | **OVERSEE (`:8000`)** — SQLite utama & ESP32 |
 
-Web pelanggan tidak punya akses ke database WIDS. Ia hanya memanggil dua endpoint API.
+WIDS Shop tidak memiliki akses langsung ke database OVERSEE; seluruh penerbitan dan pengecekan status voucher berjalan melalui dua endpoint API terautentikasi (`WIDS_SHOP_API_KEY`).
 
-## Alur
+---
 
-1. Pelanggan membuka landing page, memilih paket, mengisi nama dan WhatsApp.
-2. Muncul **kode pesanan** (12 karakter acak) dan instruksi bayar (rekening dan/atau QRIS).
-3. Admin menerima notifikasi Telegram (opsional), mengecek pembayaran, lalu menekan **Sudah dibayar**.
-4. Aplikasi memanggil WIDS untuk menerbitkan voucher. Halaman pesanan pelanggan (yang memperbarui diri tiap 20 detik) menampilkan kode voucher.
-5. Pelanggan login di portal Wi-Fi dengan kode itu. Menu **Cek sisa waktu** menampilkan status dan sisa waktunya.
+## 1. Alur Transaksi
 
-Bila WIDS sedang mati saat admin menekan "Sudah dibayar", pembayaran tetap tercatat dan tombol
-**Terbitkan ulang** muncul. Penerbitan ulang aman: WIDS mengenali kode pesanan yang sama dan tidak membuat voucher ganda.
+1. **Pemesanan:** Pelanggan membuka landing page (baik langsung dari Wi-Fi `ESP-Router` melalui *Walled Garden* port `8080` maupun lewat tautan eksternal), memilih paket, lalu mengisi nama dan nomor WhatsApp.
+2. **Pembayaran & Unggah Bukti Lokal:** Muncul **kode pesanan** (12 karakter acak), instruksi transfer (nomor rekening dan/atau QRIS), serta formulir **unggah bukti transfer lokal**. Pelanggan dapat langsung mengunggah foto struk/screenshot tanpa perlu keluar dari jendela *captive portal*.
+3. **Konfirmasi Admin:** Admin menerima notifikasi Telegram (opsional), memeriksa foto bukti transfer melalui tombol **Lihat Bukti** di panel `/admin/pesanan`, lalu menekan **Sudah dibayar**.
+4. **Penerbitan Voucher:** WIDS Shop memanggil `POST /api/shop/vouchers` di OVERSEE. Halaman pesanan pelanggan (yang memperbarui diri otomatis setiap 20 detik) menampilkan kode voucher beserta tombol **Login Wi-Fi Sekarang**.
+5. **Aktivasi Internet:** Pelanggan menekan tombol login (atau membuka portal Wi-Fi `ESP-Router`), kode voucher tersalin/terisi otomatis, dan perangkat langsung terhubung ke internet. Menu **Cek sisa waktu** menampilkan status dan sisa durasi voucher.
 
-## Kebutuhan
+> **Tahan Gangguan (Idempoten):** Bila OVERSEE sedang tidak aktif saat admin menekan **Sudah dibayar**, status lunas tetap tersimpan dan tombol **Terbitkan ulang** akan muncul. Penerbitan ulang aman karena OVERSEE mengenali kode pesanan (`external_ref`) yang sama sehingga tidak akan membuat voucher ganda.
 
-- PHP ^8.3 dan Composer (versi yang sama dengan dasbor WIDS)
-- Ekstensi `pdo_sqlite`
-- Tidak perlu Node/npm: semua CSS ditanam di halaman (pelanggan yang belum login hanya bisa menjangkau server ini, jadi tanpa CDN atau font luar)
+---
 
-## Instalasi
+## 2. Kebutuhan
 
-Folder `shop-overlay` adalah **tumpukan file** yang ditaruh di atas proyek Laravel baru.
+- **PHP ^8.3** dan **Composer** (versi yang sama dengan OVERSEE)
+- Ekstensi **`pdo_sqlite`** dan **`fileinfo`** (untuk validasi unggahan gambar bukti bayar)
+- **Tidak perlu Node/npm:** seluruh gaya tampilan (CSS) tertanam langsung di template Blade tanpa CDN atau font eksternal sehingga tetap tampil sempurna saat pelanggan belum memiliki akses internet.
+
+---
+
+## 3. Instalasi
 
 ```bash
-# 1. Buat proyek Laravel baru (di luar folder dasbor WIDS)
+# 1. Buat proyek Laravel baru (di folder terpisah dari OVERSEE)
 composer create-project laravel/laravel wids-shop
 cd wids-shop
 
-# 2. Salin isi folder shop-overlay ke dalamnya (menimpa routes/web.php).
-#    README.md dan .env.shop.example tidak perlu disalin.
-#    Contoh, bila folder shop-overlay berada di sebelah proyek baru:
+# 2. Salin seluruh file WIDS Shop ke dalam proyek (timpa routes/web.php)
 cp -r ../shop-overlay/app ../shop-overlay/config ../shop-overlay/database ../shop-overlay/resources ../shop-overlay/routes ../shop-overlay/tests .
 
-# 3. .env
-#    Gabungkan isi .env.shop.example ke .env (kunci APP_KEY dibuat di langkah berikut)
+# 3. Siapkan file .env
+cp .env.shop.example .env
 php artisan key:generate
+
+# 4. Buat WIDS_SHOP_API_KEY (salin hasil yang sama persis ke .env milik OVERSEE)
 php -r "echo bin2hex(random_bytes(24)) . PHP_EOL;"
 
-# 4. Database SQLite SENDIRI + migrasi + contoh paket
+# 5. Siapkan database SQLite sendiri, migrasi, storage link, dan paket awal
 touch database/database.sqlite
 php artisan migrate
+php artisan storage:link
 php artisan db:seed --class=PackageSeeder
 
-# 5. Akun admin toko
+# 6. Buat akun admin/kasir toko
 php artisan shop:admin-create admin@contoh.com --name="Admin Toko"
 
-# 6. Jalankan di port 8080 (dasbor WIDS tetap di 8000)
+# 7. Jalankan server di port 8080 (sementara OVERSEE berjalan di port 8000)
 php artisan serve --host=0.0.0.0 --port=8080
 ```
 
-Pasang juga **patch WIDS** (folder `wids-patch-shop-api`) di sisi dasbor dan ubah firmware ESP32.
-Panduannya ada di `wids-patch-shop-api/README-PATCH.md`. Tanpa itu, pembelian dan cek sisa waktu tidak akan jalan.
+Pastikan pada sisi **OVERSEE (`:8000`)** endpoint `routes/shop_api.php` sudah aktif dan pada firmware **ESP32** port `8080` (`SHOP_PORT`) telah diizinkan di *Walled Garden*.
 
-## Konfigurasi `.env`
+---
 
-Lihat `.env.shop.example` untuk daftar lengkap. Yang wajib:
+## 4. Konfigurasi `.env`
 
-| Variabel | Isi |
+Setelah mengubah `.env`, selalu jalankan `php artisan config:clear`.
+
+| Variabel | Keterangan |
 |---|---|
-| `WIDS_API_URL` | Alamat API WIDS dari sisi server, mis. `http://127.0.0.1:8000/api` |
-| `WIDS_SHOP_API_KEY` | Kunci rahasia, **sama persis** dengan di `.env` WIDS (min. 32 karakter) |
-| `SHOP_NAME`, `SHOP_TAGLINE`, `SHOP_LOCATION` | Tampilan landing page |
-| `SHOP_BANK_*` dan/atau `SHOP_QRIS_IMAGE` | Instruksi pembayaran. Untuk QRIS, taruh gambarnya di `public/` lalu isi nama filenya. |
-| `SHOP_CONTACT_WA` | Nomor WhatsApp admin (format `628...`) untuk tombol bantuan |
-| `SHOP_WIFI_NAME` | Nama Wi-Fi yang tampil di petunjuk pemakaian voucher |
+| `WIDS_API_URL` | Alamat API OVERSEE dari sisi server, mis. `http://127.0.0.1:8000/api` |
+| `WIDS_SHOP_API_KEY` | Kunci rahasia API (48 karakter hex), **wajib sama persis** dengan `.env` OVERSEE |
+| `SHOP_NAME`, `SHOP_TAGLINE`, `SHOP_LOCATION` | Identitas usaha yang tampil di header dan footer landing page |
+| `SHOP_WIFI_NAME` | Nama SSID Wi-Fi yang dipancarkan ESP32 (mis. `ESP-Router`) |
+| `SHOP_PORTAL_URL` | Tujuan tombol **Login Wi-Fi Sekarang**. Disarankan `http://192.168.50.1` agar melewati gateway ESP32 sehingga MAC perangkat ikut terbaca otomatis |
+| `SHOP_PORTAL_PORT`, `SHOP_PORTAL_PATH` | Cadangan port (`8000`) dan path (`/hotspot/login`) jika `SHOP_PORTAL_URL` dikosongkan |
+| `SHOP_BANK_NAME`, `SHOP_BANK_ACCOUNT`, `SHOP_BANK_HOLDER` | Detail rekening/e-wallet untuk pembayaran manual |
+| `SHOP_QRIS_IMAGE` | Nama file gambar QRIS di folder `public/` (mis. `qris.png`), kosongkan bila tidak ada |
+| `SHOP_CONTACT_WA` | Nomor WhatsApp admin (format `628...`) untuk tombol bantuan alternatif |
+| `SHOP_TELEGRAM_BOT_TOKEN`, `SHOP_TELEGRAM_CHAT_ID` | Token bot & Chat ID Telegram untuk notifikasi pesanan baru dan unggahan bukti bayar (opsional) |
 
-Setelah mengubah `.env`: `php artisan config:clear`.
+---
 
-## Mengelola toko
+## 5. Mengelola Toko
 
-Buka `http://IP-SERVER:8080/admin/login`.
+Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk ke panel pengelola:
 
-- **Pesanan**: tab Menunggu / Lunas / Ditolak / Semua. Tombol *Sudah dibayar*, *Tolak*, *Terbitkan ulang*. Nomor WhatsApp pelanggan menjadi tautan `wa.me`.
-- **Kelola paket**: tambah, ubah, sembunyikan, hapus. Durasi 5 sampai 10.080 menit (batas yang diterima WIDS). Riwayat pesanan tidak berubah saat paket diedit atau dihapus karena data paket disalin ke tiap pesanan.
+- **Pesanan (`/admin/pesanan`):**
+  - Filter berdasarkan tab **Menunggu**, **Lunas**, **Ditolak**, dan **Semua**.
+  - Klik **Lihat Bukti** untuk memeriksa pratinjau foto struk transfer yang diunggah pelanggan.
+  - Gunakan tombol **Sudah dibayar** (menerbitkan voucher otomatis), **Tolak**, atau **Terbitkan ulang** (jika sebelumnya gagal terhubung ke OVERSEE).
+  - Nomor WhatsApp pelanggan otomatis menjadi tautan `wa.me`.
+- **Kelola Paket (`/admin/paket`):**
+  - Tambah, ubah, aktifkan/nonaktifkan, atau hapus paket internet (durasi 5 hingga 10.080 menit sesuai batas OVERSEE).
+  - Perubahan atau penghapusan paket tidak memengaruhi riwayat pesanan lama karena detail paket disalin ke setiap transaksi.
 
-## Rute
+---
 
-| URL | Fungsi |
-|---|---|
-| `/` | Landing page + daftar paket |
-| `/paket/{id}/pesan` | Formulir pesan |
-| `/pesanan/{kode}` | Status pesanan, instruksi bayar, kode voucher |
-| `/cek` | Cek sisa waktu voucher |
-| `/admin/login`, `/admin/pesanan`, `/admin/paket` | Panel admin |
+## 6. Referensi Rute
 
-## Pengujian
+| Metode | URL | Fungsi |
+|---|---|---|
+| `GET` | `/` | Landing page dan daftar paket aktif |
+| `GET` / `POST` | `/paket/{id}/pesan` | Formulir pemesanan voucher |
+| `GET` | `/pesanan/{kode}` | Status pesanan, instruksi bayar, kode voucher, dan tombol login Wi-Fi |
+| `POST` | `/pesanan/{kode}/bukti` | Unggah foto bukti transfer lokal (JPG/PNG/WebP, maks. 4 MB) |
+| `GET` / `POST` | `/cek` | Cek status dan sisa waktu aktif voucher |
+| `GET` / `POST` | `/admin/login` | Halaman masuk admin/kasir toko |
+| `GET` | `/admin/pesanan` | Manajemen pesanan, verifikasi bukti bayar, dan penerbitan voucher |
+| `GET` | `/admin/paket` | Manajemen katalog paket Wi-Fi |
+
+---
+
+## 7. Pengujian
 
 ```bash
 php artisan test
 ```
 
-Mencakup: pemesanan dan normalisasi nomor, batas pesanan menunggu, hak akses admin, penerbitan voucher
-(dengan WIDS dipalsukan lewat `Http::fake`), gagal terbit lalu diulang, klik ganda, cek sisa waktu, dan kelola paket.
+Pengujian mencakup: pembuatan pesanan dan normalisasi nomor WhatsApp, pembatasan pesanan tertunda per nomor, hak akses panel admin, penerbitan voucher dengan simulasi HTTP OVERSEE (`Http::fake`), pemulihan gagal terbit (*retry*), pencegahan klik ganda, cek sisa waktu voucher, serta manajemen paket.
 
-## Troubleshooting
+---
 
-| Gejala | Penyebab / solusi |
+## 8. Troubleshooting
+
+| Gejala | Penyebab & Solusi |
 |---|---|
-| Admin menekan "Sudah dibayar" lalu muncul "Server WIDS tidak dapat dihubungi" | WIDS mati atau `WIDS_API_URL` salah. Setelah diperbaiki, tekan **Terbitkan ulang**. |
-| "WIDS menolak permintaan (HTTP 401)" | `WIDS_SHOP_API_KEY` berbeda antara dua aplikasi. |
-| "HTTP 503" | Kunci belum diisi di `.env` WIDS (atau kurang dari 32 karakter), atau `config:clear` belum dijalankan. |
-| "HTTP 404" | Baris `require __DIR__ . '/shop_api.php';` belum ditambahkan di `routes/api.php` WIDS. |
-| Pelanggan tidak bisa membuka halaman ini dari Wi-Fi ESP32 | Firmware belum diubah (walled garden), atau port 8080 diblokir firewall server. |
-| Gambar QRIS tidak muncul | File tidak ada di `public/` atau nama di `SHOP_QRIS_IMAGE` salah. |
-| `attempt to write a readonly database` | `chmod -R ug+rw database storage bootstrap/cache` |
-| Waktu berakhir voucher bergeser beberapa jam | Samakan `APP_TIMEZONE` di kedua aplikasi. |
+| Muncul *"Server WIDS tidak dapat dihubungi"* saat menekan **Sudah dibayar** | Server OVERSEE (`:8000`) belum dijalankan atau `WIDS_API_URL` salah. Jalankan OVERSEE lalu klik **Terbitkan ulang**. |
+| *"WIDS menolak permintaan (HTTP 401)"* | Nilai `WIDS_SHOP_API_KEY` di `.env` WIDS Shop dan OVERSEE berbeda. Samakan lalu jalankan `php artisan config:clear` di kedua proyek. |
+| *"HTTP 503"* saat menerbitkan voucher | `WIDS_SHOP_API_KEY` belum diisi di `.env` OVERSEE (minimal 32 karakter) atau konfigurasi belum di-clear. |
+| *"HTTP 404"* saat menerbitkan voucher | Baris `require __DIR__ . '/shop_api.php';` belum dimuat di `routes/api.php` milik OVERSEE. |
+| Foto bukti transfer gagal tampil di panel admin | Jalankan `php artisan storage:link` dan pastikan folder `storage/app/public` dapat ditulis oleh server. |
+| Pelanggan tidak bisa membuka toko dari Wi-Fi `ESP-Router` | Port `8080` (`SHOP_PORT`) belum diizinkan pada *Walled Garden* firmware ESP32, atau terblokir firewall laptop (`firewalld`/`ufw`). |
+| Tombol **Login Wi-Fi Sekarang** tidak mendeteksi MAC perangkat | Set `SHOP_PORTAL_URL=http://192.168.50.1` di `.env` agar browser melewati gateway ESP32 terlebih dahulu. |
+| `attempt to write a readonly database` | Beri izin tulis pada folder database dan storage: `chmod -R ug+rw database storage bootstrap/cache`. |
+| Waktu berakhir voucher bergeser beberapa jam | Samakan `APP_TIMEZONE=Asia/Jakarta` di `.env` WIDS Shop dan OVERSEE. |
 
-## Keamanan
+---
 
-- Kunci API hanya dipakai dari server ke server dan tidak pernah dikirim ke browser.
-- Kode pesanan 12 karakter acak; halaman pesanan dibatasi 30 permintaan per menit per IP.
-- Cek sisa waktu dibatasi 10 permintaan per menit per IP (kode voucher hanya 6 karakter, jadi mencegah tebak-tebakan) dan tidak menampilkan MAC perangkat.
-- Pemesanan dibatasi 5 per menit per IP, dan maksimal 3 pesanan menunggu per nomor WhatsApp.
-- Login admin dibatasi 5 percobaan per menit.
-- Semua keluaran di-escape oleh Blade. Pesan Telegram berupa teks biasa dan tidak memuat kode voucher.
+## 9. Keamanan & Batasan
 
-Sebelum dipakai sungguhan: `APP_ENV=production`, `APP_DEBUG=false`, pasang HTTPS bila web ini dibuka dari internet,
-dan jangan membagikan `.env` atau `database.sqlite`.
-
-## Batasan
-
-- Pembayaran **manual**; belum ada payment gateway. Admin harus mengecek mutasi rekening/QRIS sendiri.
-- Halaman pesanan dilindungi hanya oleh kode pesanan yang sulit ditebak (siapa pun yang memegang tautannya bisa melihat voucher).
-- Satu admin toko = semua hak sama (tidak ada peran).
-- Pelanggan di Wi-Fi ESP32 mengakses lewat HTTP biasa (walled garden hanya mengizinkan IP:port, bukan HTTPS).
-- **Kode belum dijalankan.** Lingkungan tempat kode ini ditulis tidak memiliki PHP, jadi belum ada
-  `php artisan test` yang dijalankan. Hanya dilakukan pemeriksaan tanda kurung/direktif secara kasar.
-  Kemungkinan ada perbaikan kecil saat uji pertama, terutama bila versi Laravel Anda berbeda dari bawaan `composer create-project`.
+- **Keamanan Aplikasi:**
+  - `WIDS_SHOP_API_KEY` hanya dipakai dalam komunikasi *server-to-server* dan tidak pernah dikirim ke browser pelanggan.
+  - Kode pesanan menggunakan 12 karakter acak; akses halaman pesanan dibatasi 30 permintaan/menit per IP.
+  - Unggahan bukti bayar divalidasi ketat (hanya gambar `jpg`, `jpeg`, `png`, `webp` maksimal 4 MB) dan dibatasi 10 unggahan/menit per IP.
+  - Pemesanan dibatasi 5 permintaan/menit per IP dengan maksimal 3 pesanan berstatus *menunggu* per nomor WhatsApp.
+  - Pengecekan sisa waktu (`/cek`) dibatasi 10 permintaan/menit per IP dan tidak menampilkan alamat MAC pengguna.
+  - Login admin dibatasi 5 percobaan/menit.
+- **Batasan & Catatan Operasional:**
+  - Konfirmasi pembayaran bersifat manual (admin memverifikasi foto bukti bayar atau mutasi rekening/QRIS sebelum menekan **Sudah dibayar**).
+  - Akses pelanggan dari dalam jaringan Wi-Fi `ESP-Router` menggunakan HTTP lokal (`:8080` dan `:8000`) karena *Walled Garden* ESP32 menyaring paket berdasarkan IP dan port tujuan.
+  - Sebelum digunakan secara publik di internet (misalnya lewat *reverse proxy* atau tunnel), atur `APP_ENV=production` dan `APP_DEBUG=false`.
