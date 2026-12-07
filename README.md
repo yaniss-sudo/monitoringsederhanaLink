@@ -55,6 +55,7 @@ cp -r ../shop-overlay/app ../shop-overlay/config ../shop-overlay/database ../sho
 # 3. .env
 #    Gabungkan isi .env.shop.example ke .env (kunci APP_KEY dibuat di langkah berikut)
 php artisan key:generate
+php -r "echo bin2hex(random_bytes(24)) . PHP_EOL;"
 
 # 4. Database SQLite SENDIRI + migrasi + contoh paket
 touch database/database.sqlite
