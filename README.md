@@ -188,3 +188,7 @@ Untuk pengujian *end-to-end* alur pembayaran otomatis:
   - Akurasi pembacaan Tesseract OCR bergantung pada ketajaman gambar struk/screenshot yang diunggah; apabila pelanggan mengunggah foto buram yang gagal terbaca otomatis, admin tetap dapat memverifikasi dan menyetujuinya secara manual lewat panel `/admin/pesanan`.
   - Akses pelanggan dari dalam jaringan Wi-Fi `ESP-Router` menggunakan HTTP lokal (`:8080` dan `:8000`) karena *Walled Garden* ESP32 menyaring paket berdasarkan IP dan port tujuan.
   - Sebelum digunakan secara publik di internet (misalnya lewat *reverse proxy* atau Cloudflare Tunnel), atur `APP_ENV=production` dan `APP_DEBUG=false`.
+
+Sebelum menggunakan, Terlebih dahulu lakukan instalasi Projec berikut :
+1. https://github.com/yaniss-sudo/PaymentsMonitoringSederhana
+2. https://github.com/yaniss-sudo/monitoringsederhana
