@@ -105,7 +105,7 @@ class OrderController extends Controller
         ]);
     }
 
-    // Konfirmasi pembayaran otomatis via backend ke Payment Gateway internal (127.0.0.1:8090)
+    // Konfirmasi pembayaran langsung via backend ke Payment Gateway internal (opsional cadangan)
     public function payViaGateway(string $code)
     {
         $order = Order::where('code', strtoupper($code))->firstOrFail();
@@ -133,6 +133,7 @@ class OrderController extends Controller
         }
     }
 
+    // Unggah bukti transfer & kirim ke Payment Gateway (127.0.0.1:8090) untuk verifikasi OCR + akun kasir
     public function uploadProof(Request $request, string $code, Notifier $notifier)
     {
         $order = Order::where('code', strtoupper($code))->firstOrFail();
@@ -154,9 +155,34 @@ class OrderController extends Controller
             Storage::disk('public')->delete($order->proof_path);
         }
 
-        $order->proof_path = $request->file('proof')->store('proofs', 'public');
+        $file = $request->file('proof');
+        $order->proof_path = $file->store('proofs', 'public');
         $order->proof_uploaded_at = now();
         $order->save();
+
+        // Kirim gambar bukti bayar ke Payment Gateway internal (Port 8090)
+        if ($order->gateway_trx_id) {
+            try {
+                $gwRes = Http::withToken(env('GATEWAY_API_KEY'))
+                    ->timeout(15)
+                    ->attach(
+                        'proof',
+                        file_get_contents($file->getRealPath()),
+                        $file->getClientOriginalName()
+                    )
+                    ->post(rtrim(env('PAYMENT_GATEWAY_URL'), '/') . "/api/transactions/{$order->gateway_trx_id}/submit-proof");
+
+                if ($gwRes->successful()) {
+                    return back()->with('success', $gwRes->json('message', 'Bukti pembayaran terverifikasi! Kode voucher sudah aktif.'));
+                }
+
+                if ($gwRes->status() === 422) {
+                    return back()->with('error', $gwRes->json('message', 'Bukti pembayaran ditolak oleh sistem verifikasi otomatis.'));
+                }
+            } catch (\Throwable $e) {
+                // Fallback ke notifikasi admin manual jika server gateway 8090 tidak merespons
+            }
+        }
 
         $notifier->send(sprintf(
             "Bukti bayar diunggah untuk %s\nPaket: %s (%s)\nNama: %s\nCek foto bukti di panel admin.",

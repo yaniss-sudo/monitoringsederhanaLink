@@ -96,7 +96,7 @@
         background: linear-gradient(145deg, rgba(14, 165, 233, 0.14), rgba(59, 130, 246, 0.08));
         border: 1px solid rgba(56, 189, 248, 0.35);
         box-shadow: 0 10px 28px -12px rgba(14, 165, 233, 0.35);
-        margin-bottom: 18px;
+        margin-bottom: 16px;
     }
 
     .gateway-badge {
@@ -113,23 +113,6 @@
         padding: 3px 9px;
         border-radius: 999px;
         margin-bottom: 8px;
-    }
-
-    .divider-text {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        color: #9CA3AF;
-        font-size: 0.8rem;
-        margin: 18px 0 14px;
-    }
-
-    .divider-text::before,
-    .divider-text::after {
-        content: "";
-        flex: 1;
-        height: 1px;
-        background: rgba(255, 255, 255, 0.10);
     }
 
     .qris-wrap {
@@ -150,6 +133,26 @@
     .qris-box:hover {
         transform: translateY(-2px) scale(1.02);
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .upload-zone {
+        margin-top: 14px;
+        padding: 14px;
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.45);
+        border: 1px dashed rgba(56, 189, 248, 0.42);
+    }
+
+    .upload-input {
+        display: block;
+        width: 100%;
+        padding: 8px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #E2E8F0;
+        font-size: 0.84rem;
+        margin-bottom: 10px;
     }
 
     .qris-modal {
@@ -265,74 +268,73 @@
         <div class="card">
             <h2 style="margin-bottom:14px">Instruksi Pembayaran</h2>
 
-            {{-- Opsi 1: Pembayaran Otomatis via Backend Internal (Port 8090 tetap privat di localhost) --}}
-            @if ($order->gateway_trx_id)
-                <div class="gateway-box">
-                    <div class="gateway-badge">AXEN Pay &middot; Instan</div>
-                    <div style="font-weight:700;color:#F0F9FF;margin-bottom:4px;font-size:.96rem">
-                        Konfirmasi Pembayaran QRIS Otomatis
-                    </div>
-                    <p class="muted" style="font-size:.84rem;margin:0 0 12px;line-height:1.5">
-                        Scan QRIS di bawah senilai <strong style="color:#F9FAFB">{{ $order->priceLabel() }}</strong>, lalu tekan tombol konfirmasi agar voucher langsung terbit otomatis.
-                    </p>
-
-                    @if (config('shop.payment.qris_image'))
-                        <div class="qris-wrap">
-                            <div class="qris-box" id="qris-trigger" title="Ketuk untuk memperbesar QRIS">
-                                <img src="{{ asset(config('shop.payment.qris_image')) }}" alt="QRIS pembayaran" style="display:block;max-width:100%;width:205px;border-radius:8px">
-                            </div>
-                            <div class="muted" style="font-size:.76rem;margin-top:6px">Ketuk gambar QRIS untuk memperbesar</div>
-                        </div>
-                    @endif
-
-                    <form method="POST" action="{{ route('order.pay', $order->code) }}" id="gateway-pay-form">
-                        @csrf
-                        <button type="submit" class="btn block" id="gateway-pay-btn">
-                            Konfirmasi Pembayaran ({{ $order->priceLabel() }})
-                        </button>
-                    </form>
+            <div class="gateway-box">
+                <div class="gateway-badge">AXEN Pay &middot; Verifikasi OCR Otomatis</div>
+                <div style="font-weight:700;color:#F0F9FF;margin-bottom:4px;font-size:.96rem">
+                    Transfer & Unggah Bukti Pembayaran
                 </div>
-            @endif
-
-            {{-- Opsi 2: Pembayaran Manual (Cadangan) --}}
-            @if ($order->gateway_trx_id && (config('shop.payment.bank_account') || config('shop.payment.qris_image')))
-                <div class="divider-text">atau transfer manual</div>
-            @endif
-
-            @if (config('shop.payment.bank_account'))
-                <p style="font-size:.88rem;margin:0 0 10px;line-height:1.55" class="muted">
-                    Transfer tepat <strong style="color:#F9FAFB">{{ $order->priceLabel() }}</strong>
-                    <button type="button" class="btn small ghost" style="margin-left:4px;padding:3px 8px;font-size:.78rem" onclick="window.copyText('{{ $order->price }}', 'Nominal {{ $order->price }} tersalin ✓')">Salin nominal</button>
-                    dengan berita <strong style="color:#F9FAFB">{{ $order->code }}</strong>:
+                <p class="muted" style="font-size:.84rem;margin:0 0 12px;line-height:1.5">
+                    Bayar tepat sebesar <strong style="color:#F9FAFB">{{ $order->priceLabel() }}</strong>
+                    <button type="button" class="btn small ghost" style="margin-left:4px;padding:2px 8px;font-size:.75rem" onclick="window.copyText('{{ $order->price }}', 'Nominal {{ $order->price }} tersalin ✓')">Salin nominal</button>
+                    ke akun kasir resmi di bawah, lalu unggah struk/screenshot untuk verifikasi instan.
                 </p>
 
-                <div class="card" style="background:var(--glass-soft);margin:0 0 12px;padding:14px">
-                    <div class="row" style="justify-content:space-between;align-items:center">
-                        <div>
-                            <div class="muted" style="font-size:.8rem">{{ config('shop.payment.bank_name') }}</div>
-                            <div style="font:700 1.25rem ui-monospace,SFMono-Regular,Menlo,monospace;margin:2px 0;letter-spacing:.04em;color:#F9FAFB">{{ config('shop.payment.bank_account') }}</div>
-                            <div class="muted" style="font-size:.82rem">a.n. {{ config('shop.payment.bank_holder') }}</div>
+                @if (config('shop.payment.qris_image'))
+                    <div class="qris-wrap">
+                        <div class="qris-box" id="qris-trigger" title="Ketuk untuk memperbesar QRIS">
+                            <img src="{{ asset(config('shop.payment.qris_image')) }}" alt="QRIS pembayaran" style="display:block;max-width:100%;width:205px;border-radius:8px">
                         </div>
-                        <button type="button" class="btn small ghost" onclick="window.copyText('{{ config('shop.payment.bank_account') }}', 'Nomor rekening tersalin ✓')">Salin No. Rek</button>
+                        <div class="muted" style="font-size:.76rem;margin-top:6px">Ketuk gambar QRIS untuk memperbesar</div>
                     </div>
-                </div>
-            @endif
+                @endif
 
-            @if (!$order->gateway_trx_id && config('shop.payment.qris_image'))
-                <div class="qris-wrap">
-                    <div class="qris-box" id="qris-trigger">
-                        <img src="{{ asset(config('shop.payment.qris_image')) }}" alt="QRIS pembayaran" style="display:block;max-width:100%;width:220px;border-radius:8px">
+                @if (config('shop.payment.bank_account'))
+                    <div class="card" style="background:rgba(15,23,42,.55);margin:12px 0;padding:12px 14px">
+                        <div class="row" style="justify-content:space-between;align-items:center">
+                            <div>
+                                <div class="muted" style="font-size:.78rem">{{ config('shop.payment.bank_name') }}</div>
+                                <div style="font:700 1.15rem ui-monospace,SFMono-Regular,Menlo,monospace;margin:2px 0;letter-spacing:.04em;color:#F9FAFB">{{ config('shop.payment.bank_account') }}</div>
+                                <div class="muted" style="font-size:.8rem">Penerima: <strong style="color:#E2E8F0">{{ config('shop.payment.bank_holder') }}</strong></div>
+                            </div>
+                            <button type="button" class="btn small ghost" onclick="window.copyText('{{ config('shop.payment.bank_account') }}', 'Nomor rekening tersalin ✓')">Salin No. Rek</button>
+                        </div>
                     </div>
-                    <div class="muted" style="font-size:.76rem;margin-top:6px">Ketuk gambar QRIS untuk memperbesar</div>
-                </div>
-            @endif
+                @endif
 
-            @if (!$order->gateway_trx_id && !config('shop.payment.bank_account') && !config('shop.payment.qris_image'))
-                <p class="muted">Metode pembayaran belum diatur. Silakan hubungi admin.</p>
-            @endif
+                @if (!config('shop.payment.bank_account') && !config('shop.payment.qris_image'))
+                    <p class="muted" style="font-size:.85rem">Metode pembayaran belum diatur. Silakan hubungi admin.</p>
+                @endif
+
+                {{-- Form Unggah Bukti Bayar -> dikirim ke Port 8090 untuk dibaca OCR & validasi akun kasir --}}
+                <form method="POST" action="{{ route('order.proof', $order->code) }}" enctype="multipart/form-data" id="proof-upload-form" class="upload-zone">
+                    @csrf
+                    <label for="proof-input" style="display:block;font-size:.83rem;font-weight:600;color:#E0F2FE;margin-bottom:6px">
+                        Unggah Foto / Screenshot Bukti Bayar
+                    </label>
+                    <input
+                        type="file"
+                        name="proof"
+                        id="proof-input"
+                        accept="image/jpeg,image/png,image/webp"
+                        required
+                        class="upload-input"
+                    >
+                    @error('proof')
+                        <div style="color:#FCA5A5;font-size:.82rem;margin:-4px 0 10px">{{ $message }}</div>
+                    @enderror
+
+                    <div id="proof-preview-wrap" style="display:none;text-align:center;margin-bottom:10px">
+                        <img id="proof-preview-img" src="" alt="Pratinjau bukti" style="max-height:185px;border-radius:10px;border:1px solid rgba(255,255,255,.15)">
+                    </div>
+
+                    <button type="submit" class="btn block" id="proof-submit-btn">
+                        Kirim & Verifikasi Bukti Bayar ({{ $order->priceLabel() }})
+                    </button>
+                </form>
+            </div>
 
             @if (config('shop.contact_wa'))
-                <a class="btn ghost block" style="margin-top:14px;text-align:center;text-decoration:none" target="_blank" href="https://wa.me/{{ config('shop.contact_wa') }}?text={{ rawurlencode('Halo, saya sudah membayar pesanan ' . $order->code . ' (' . $order->priceLabel() . ').') }}">Kirim bukti bayar via WhatsApp &nearr;</a>
+                <a class="btn ghost block" style="margin-top:12px;text-align:center;text-decoration:none" target="_blank" href="https://wa.me/{{ config('shop.contact_wa') }}?text={{ rawurlencode('Halo, saya butuh bantuan untuk pesanan ' . $order->code . ' (' . $order->priceLabel() . ').') }}">Butuh bantuan? Hubungi Admin &nearr;</a>
             @endif
         </div>
 
@@ -384,15 +386,32 @@
     })();
     @endif
 
-    // Cegah double-submit saat konfirmasi pembayaran
+    // Pratinjau foto bukti & cegah double-submit saat OCR memproses
     (function () {
-        var form = document.getElementById('gateway-pay-form');
-        var btn = document.getElementById('gateway-pay-btn');
-        if (!form || !btn) return;
-        form.addEventListener('submit', function () {
-            btn.disabled = true;
-            btn.textContent = 'Memverifikasi pembayaran...';
-        });
+        var input = document.getElementById('proof-input');
+        var wrap = document.getElementById('proof-preview-wrap');
+        var img = document.getElementById('proof-preview-img');
+        var form = document.getElementById('proof-upload-form');
+        var btn = document.getElementById('proof-submit-btn');
+
+        if (input && wrap && img) {
+            input.addEventListener('change', function () {
+                var file = this.files && this.files[0];
+                if (!file) {
+                    wrap.style.display = 'none';
+                    return;
+                }
+                img.src = URL.createObjectURL(file);
+                wrap.style.display = 'block';
+            });
+        }
+
+        if (form && btn) {
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.textContent = 'Memindai & memverifikasi bukti...';
+            });
+        }
     })();
 
     // Modal zoom QRIS
