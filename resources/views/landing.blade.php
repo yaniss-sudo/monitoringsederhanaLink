@@ -247,12 +247,18 @@
 </section>
 
 @if (config('shop.contact_wa'))
+@php
+    $waNumber = preg_replace('/\D/', '', config('shop.contact_wa'));   // buang +, spasi, strip
+    $waPesan  = "Halo admin, saya butuh bantuan untuk voucher WiFi.\nKendala: ";
+@endphp
 <section class="lp-section card interactive lp-help">
     <div>
         <strong>Butuh bantuan?</strong>
         <p class="muted" style="margin:4px 0 0;font-size:.88rem">Hubungi admin langsung lewat WhatsApp jika ada kendala pembayaran atau koneksi.</p>
     </div>
-    <a class="btn ghost" href="https://wa.me/{{ config('shop.contact_wa') }}" target="_blank">Chat WhatsApp &nearr;</a>
+    <a class="btn ghost"
+       href="https://wa.me/{{ $waNumber }}?text={{ rawurlencode($waPesan) }}"
+       target="_blank" rel="noopener">Chat WhatsApp &nearr;</a>
 </section>
 @endif
 @endsection
