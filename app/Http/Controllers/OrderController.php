@@ -7,6 +7,7 @@ use App\Models\Package;
 use App\Services\Notifier;
 use App\Support\Format;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
 class OrderController extends Controller
@@ -56,6 +57,28 @@ class OrderController extends Controller
             'status'           => Order::PENDING,
         ]);
 
+        // Daftarkan tagihan ke Payment Gateway Simulator (Port 8090 via localhost)
+        try {
+            $gwRes = Http::withToken(env('GATEWAY_API_KEY'))
+                ->timeout(5)
+                ->post(rtrim(env('PAYMENT_GATEWAY_URL'), '/') . '/api/transactions', [
+                    'order_code'    => $order->code,
+                    'amount'        => (int) $order->price,
+                    'customer_name' => $order->customer_name,
+                    'package_name'  => $order->package_name,
+                    'callback_url'  => 'http://127.0.0.1:8080/api/payment/webhook',
+                ]);
+
+            if ($gwRes->successful()) {
+                $order->update([
+                    'gateway_trx_id'  => $gwRes->json('trx_id'),
+                    'gateway_pay_url' => $gwRes->json('simulator_url'),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // Jika gateway sedang mati, order tetap dibuat & bisa fallback ke upload bukti manual
+        }
+
         $notifier->send(sprintf(
             "Pesanan baru %s\nPaket: %s (%s)\nNama: %s\nWA: %s",
             $order->code, $order->package_name, $order->priceLabel(), $order->customer_name, $order->customer_phone
@@ -69,6 +92,45 @@ class OrderController extends Controller
         $order = Order::where('code', strtoupper($code))->firstOrFail();
 
         return view('order.show', ['order' => $order]);
+    }
+
+    // Endpoint ringan untuk polling otomatis status pembayaran dari browser pelanggan
+    public function statusJson(string $code)
+    {
+        $order = Order::where('code', strtoupper($code))->firstOrFail();
+
+        return response()->json([
+            'status'       => $order->status,
+            'voucher_code' => $order->voucher_code,
+        ]);
+    }
+
+    // Konfirmasi pembayaran otomatis via backend ke Payment Gateway internal (127.0.0.1:8090)
+    public function payViaGateway(string $code)
+    {
+        $order = Order::where('code', strtoupper($code))->firstOrFail();
+
+        if ($order->status !== Order::PENDING) {
+            return back();
+        }
+
+        if (!$order->gateway_trx_id) {
+            return back()->with('error', 'Transaksi payment gateway tidak ditemukan untuk pesanan ini.');
+        }
+
+        try {
+            $res = Http::withToken(env('GATEWAY_API_KEY'))
+                ->timeout(10)
+                ->post(rtrim(env('PAYMENT_GATEWAY_URL'), '/') . "/api/transactions/{$order->gateway_trx_id}/confirm");
+
+            if ($res->successful()) {
+                return back()->with('success', 'Pembayaran berhasil diverifikasi! Kode voucher sudah aktif.');
+            }
+
+            return back()->with('error', 'Gagal memverifikasi pembayaran (' . $res->status() . ').');
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Server Payment Gateway internal tidak dapat dihubungi.');
+        }
     }
 
     public function uploadProof(Request $request, string $code, Notifier $notifier)

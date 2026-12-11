@@ -19,6 +19,16 @@ Route::get('/pesanan/{code}', [OrderController::class, 'show'])
     ->where('code', '[A-Za-z0-9]{8,20}')
     ->middleware('throttle:30,1')->name('order.show');
 
+// Endpoint polling status pembayaran otomatis (JSON)
+Route::get('/pesanan/{code}/status', [OrderController::class, 'statusJson'])
+    ->where('code', '[A-Za-z0-9]{8,20}')
+    ->middleware('throttle:60,1')->name('order.status.json');
+
+// Endpoint konfirmasi pembayaran ke Payment Gateway internal (127.0.0.1:8090)
+Route::post('/pesanan/{code}/bayar', [OrderController::class, 'payViaGateway'])
+    ->where('code', '[A-Za-z0-9]{8,20}')
+    ->middleware('throttle:10,1')->name('order.pay');
+
 Route::post('/pesanan/{code}/bukti', [OrderController::class, 'uploadProof'])
     ->where('code', '[A-Za-z0-9]{8,20}')
     ->middleware('throttle:10,1')->name('order.proof');

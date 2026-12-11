@@ -13,7 +13,8 @@ class Order extends Model
     public const REJECTED = 'rejected';
 
     protected $fillable = [
-        'code', 'package_id', 'package_name', 'duration_minutes', 'price',
+        'code', 'gateway_trx_id', 'gateway_pay_url',
+        'package_id', 'package_name', 'duration_minutes', 'price',
         'customer_name', 'customer_phone', 'status', 'voucher_code', 'voucher_error', 'paid_at',
     ];
 
