@@ -3,41 +3,7 @@
 @section('title', 'Pesanan')
 
 @push('styles')
-<style>
-    .proof-modal {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.78);
-        display: none;
-        align-items: center;
-        justify-content: center;
-        padding: 20px;
-        z-index: 60;
-    }
-
-    .proof-modal.open {
-        display: flex;
-    }
-
-    .proof-dialog {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        max-width: 480px;
-        width: 100%;
-        padding: 18px;
-    }
-
-    .proof-dialog img {
-        display: block;
-        width: 100%;
-        max-height: 65vh;
-        object-fit: contain;
-        border-radius: 10px;
-        background: #0f1015;
-        margin: 12px 0;
-    }
-</style>
+    <link rel="stylesheet" href="{{ asset('css/admin-orders.css') }}">
 @endpush
 
 @section('content')
@@ -73,16 +39,16 @@
         @forelse ($orders as $o)
             <tr>
                 <td>
-                    <strong>{{ $o->code }}</strong><br>
+                    <strong class="ao-code">{{ $o->code }}</strong><br>
                     <span class="muted">{{ $o->created_at->format('d M Y, H:i') }}</span>
                 </td>
                 <td>
-                    <strong>{{ $o->package_name }}</strong><br>
+                    <strong class="ao-pkg-name">{{ $o->package_name }}</strong><br>
                     <span class="muted">{{ $o->durationLabel() }} &middot; {{ $o->priceLabel() }}</span>
                 </td>
                 <td>
-                    <div>{{ $o->customer_name }}</div>
-                    <a href="https://wa.me/{{ $o->customer_phone }}" target="_blank" style="color:var(--accent);text-decoration:none;font-size:0.85rem;">
+                    <div class="ao-cust-name">{{ $o->customer_name }}</div>
+                    <a href="https://wa.me/{{ $o->customer_phone }}" target="_blank" rel="noopener" class="ao-wa-link">
                         {{ $o->customer_phone }} &nearr;
                     </a>
                 </td>
@@ -90,19 +56,20 @@
                     <span class="badge {{ $o->status }}">{{ $o->statusLabel() }}</span>
 
                     @if ($o->proof_path)
-                        <div style="margin-top:6px;">
+                        <div class="ao-sub-block">
                             <button type="button"
                                     class="btn small ghost"
-                                    onclick="openProofModal('{{ asset('storage/' . $o->proof_path) }}', '{{ $o->code }} — {{ $o->priceLabel() }}')">
+                                    data-proof-src="{{ asset('storage/' . $o->proof_path) }}"
+                                    data-proof-title="{{ $o->code }} — {{ $o->priceLabel() }}">
                                 Lihat Bukti
                             </button>
                         </div>
                     @endif
 
                     @if ($o->voucher_code)
-                        <div style="margin-top:6px;">
+                        <div class="ao-sub-block">
                             <span class="muted">Voucher:</span>
-                            <code style="background:var(--surface-alt);color:var(--text);border:1px solid var(--border);padding:2px 6px;border-radius:5px;font-weight:600;">{{ $o->voucher_code }}</code>
+                            <code class="ao-voucher-code" data-copy-voucher="{{ $o->voucher_code }}" title="Klik untuk menyalin">{{ $o->voucher_code }}</code>
                         </div>
                     @endif
                     @if ($o->voucher_error)
@@ -112,17 +79,19 @@
                 <td>
                     <div class="row">
                         @if ($o->status === 'pending')
-                            <form method="POST" action="{{ route('admin.orders.confirm', $o) }}" style="margin:0;">
+                            <form method="POST" action="{{ route('admin.orders.confirm', $o) }}" class="ao-inline-form">
                                 @csrf
                                 <button class="btn small" type="submit">Sudah dibayar</button>
                             </form>
-                            <form method="POST" action="{{ route('admin.orders.reject', $o) }}" style="margin:0;"
-                                  onsubmit="return confirm('Tolak pesanan {{ $o->code }}?')">
+                            <form method="POST"
+                                  action="{{ route('admin.orders.reject', $o) }}"
+                                  class="ao-inline-form"
+                                  data-confirm="Tolak pesanan {{ $o->code }}?">
                                 @csrf
                                 <button class="btn small bad" type="submit">Tolak</button>
                             </form>
                         @elseif ($o->status === 'paid' && !$o->voucher_code)
-                            <form method="POST" action="{{ route('admin.orders.retry', $o) }}" style="margin:0;">
+                            <form method="POST" action="{{ route('admin.orders.retry', $o) }}" class="ao-inline-form">
                                 @csrf
                                 <button class="btn small" type="submit">Terbitkan ulang</button>
                             </form>
@@ -134,7 +103,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="5" class="muted" style="text-align:center;padding:32px;">
+                <td colspan="5" class="muted ao-empty">
                     Tidak ada pesanan pada kategori ini.
                 </td>
             </tr>
@@ -143,15 +112,15 @@
     </table>
 </div>
 
-<div style="margin-top:16px;">
+<div class="ao-pagination">
     {{ $orders->links() }}
 </div>
 
-<div class="proof-modal" id="proof-modal" onclick="if(event.target===this) closeProofModal()">
+<div class="proof-modal" id="proof-modal">
     <div class="proof-dialog">
-        <div class="row" style="justify-content:space-between;">
-            <strong id="proof-modal-title">Bukti Transfer</strong>
-            <button type="button" class="btn small ghost" onclick="closeProofModal()">Tutup</button>
+        <div class="row proof-dialog-head">
+            <strong id="proof-modal-title" class="proof-dialog-title">Bukti Transfer</strong>
+            <button type="button" id="proof-modal-close" class="btn small ghost">Tutup</button>
         </div>
         <img id="proof-modal-img" src="" alt="Bukti transfer pelanggan">
     </div>
@@ -159,15 +128,5 @@
 @endsection
 
 @push('scripts')
-<script>
-    function openProofModal(src, title) {
-        document.getElementById('proof-modal-img').src = src;
-        document.getElementById('proof-modal-title').textContent = 'Bukti Transfer: ' + title;
-        document.getElementById('proof-modal').classList.add('open');
-    }
-
-    function closeProofModal() {
-        document.getElementById('proof-modal').classList.remove('open');
-    }
-</script>
+    <script src="{{ asset('js/admin-orders.js') }}"></script>
 @endpush

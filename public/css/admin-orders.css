@@ -1,0 +1,126 @@
+.ao-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 800;
+    color: #f1f7ff;
+    letter-spacing: 0.04em;
+}
+
+.ao-pkg-name {
+    font-weight: 700;
+    color: #f1f7ff;
+}
+
+.ao-cust-name {
+    font-weight: 600;
+    color: #eaf2ff;
+}
+
+.ao-wa-link {
+    display: inline-block;
+    margin-top: 2px;
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition: color 0.15s ease;
+}
+
+.ao-wa-link:hover {
+    color: #93c5fd;
+    text-decoration: underline;
+}
+
+.ao-sub-block {
+    margin-top: 8px;
+}
+
+.ao-voucher-code {
+    display: inline-block;
+    background: #07162d;
+    color: #45d6a4;
+    border: 1px solid rgba(69, 214, 164, 0.35);
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ao-voucher-code:hover {
+    background: rgba(69, 214, 164, 0.14);
+    border-color: #45d6a4;
+}
+
+.ao-inline-form {
+    margin: 0;
+}
+
+.ao-empty {
+    text-align: center;
+    padding: 36px 16px !important;
+}
+
+.ao-pagination {
+    margin-top: 16px;
+}
+
+/* Modal Bukti Transfer */
+@keyframes aoDialogIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.proof-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 10, 24, 0.90);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 60;
+}
+
+.proof-modal.open {
+    display: flex;
+}
+
+.proof-dialog {
+    background: linear-gradient(145deg, rgba(13, 31, 61, 0.98), rgba(7, 19, 40, 0.99));
+    border: 1.5px solid #2a466c;
+    border-radius: 16px;
+    max-width: 480px;
+    width: 100%;
+    padding: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    animation: aoDialogIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.proof-dialog-head {
+    justify-content: space-between;
+}
+
+.proof-dialog-title {
+    color: #f1f7ff;
+    font-size: 0.96rem;
+}
+
+.proof-dialog img {
+    display: block;
+    width: 100%;
+    max-height: 65vh;
+    object-fit: contain;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: #050b18;
+    margin: 14px 0 4px;
+}

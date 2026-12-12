@@ -1,0 +1,466 @@
+.os-wrap {
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.os-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.os-title {
+    margin: 0;
+    font-size: 1.55rem;
+}
+
+/* Ringkasan Paket & Harga */
+.os-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-radius: 13px;
+    background: #07162d;
+    border: 1.5px solid #2a466c;
+    margin-bottom: 16px;
+    font-size: 0.92rem;
+}
+
+.os-summary-name {
+    font-weight: 700;
+    color: #f1f7ff;
+}
+
+.os-summary-dur {
+    font-size: 0.82rem;
+}
+
+.os-summary-price {
+    font-size: 1.18rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #64b5ff;
+}
+
+/* Bar Auto-Refresh */
+.os-refresh-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(22, 133, 255, 0.14);
+    border: 1px solid rgba(100, 181, 255, 0.35);
+    font-size: 0.84rem;
+    color: #c9e2ff;
+    margin-bottom: 16px;
+}
+
+.os-pulse-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #64b5ff;
+    margin-right: 8px;
+    box-shadow: 0 0 0 0 rgba(100, 181, 255, 0.7);
+    animation: osPulseRing 1.8s infinite;
+}
+
+@keyframes osPulseRing {
+    0%   { box-shadow: 0 0 0 0 rgba(100, 181, 255, 0.65); }
+    70%  { box-shadow: 0 0 0 7px rgba(100, 181, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(100, 181, 255, 0); }
+}
+
+/* Alert Box */
+.os-alert {
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.os-alert-error {
+    background: var(--bad-bg);
+    border: 1px solid var(--bad-border);
+    color: var(--bad);
+}
+
+.os-alert-success {
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    color: var(--ok);
+}
+
+/* Voucher Aktif */
+@keyframes osVoucherReveal {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.os-center {
+    text-align: center;
+}
+
+.os-badge-ok {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ok);
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    padding: 4px 11px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+
+.os-voucher-hero {
+    text-align: center;
+    padding: 18px 16px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(16, 65, 58, 0.55), rgba(7, 25, 36, 0.92));
+    border: 1.5px solid rgba(69, 214, 164, 0.42);
+    margin: 6px 0 16px;
+    animation: osVoucherReveal 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.os-voucher-kicker {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    font-weight: 700;
+    color: #9ae6cb;
+}
+
+.os-voucher-hero .code {
+    margin: 8px 0 0;
+    font-size: 2rem;
+    letter-spacing: 0.16em;
+    color: #45d6a4;
+    border-color: rgba(69, 214, 164, 0.32);
+}
+
+.os-action-row {
+    margin: 0 0 18px;
+    gap: 10px;
+}
+
+.os-steps {
+    padding-left: 18px;
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.75;
+}
+
+.os-steps strong {
+    color: #f1f7ff;
+}
+
+.os-check-foot {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+}
+
+.os-check-link {
+    font-weight: 700;
+    text-decoration: none;
+    font-size: 0.9rem;
+}
+
+.os-save-note {
+    margin-top: 12px;
+    font-size: 0.82rem;
+    text-align: center;
+}
+
+/* Status Menunggu Penerbitan */
+.os-issuing-card {
+    text-align: center;
+    padding: 26px 18px;
+}
+
+.os-issuing-title {
+    font-size: 1.06rem;
+    color: #f1f7ff;
+}
+
+.os-issuing-desc {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+}
+
+/* Kotak Pembayaran AXEN Pay */
+.os-section-title {
+    margin-bottom: 14px;
+}
+
+.os-gateway-box {
+    padding: 18px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, #0b2347, #07162d);
+    border: 1.5px solid #2c5282;
+    margin-bottom: 14px;
+}
+
+.os-gateway-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #64b5ff;
+    background: rgba(22, 133, 255, 0.16);
+    border: 1px solid rgba(100, 181, 255, 0.35);
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+
+.os-gateway-title {
+    font-weight: 700;
+    color: #f1f7ff;
+    margin-bottom: 5px;
+    font-size: 0.98rem;
+}
+
+.os-gateway-desc {
+    font-size: 0.85rem;
+    margin: 0 0 14px;
+    line-height: 1.55;
+}
+
+.os-gateway-desc strong {
+    color: #f1f7ff;
+}
+
+.os-copy-inline {
+    margin-left: 4px;
+    padding: 2px 9px;
+    min-height: 26px;
+    font-size: 0.75rem;
+}
+
+/* QRIS */
+.os-qris-wrap {
+    text-align: center;
+    margin: 14px 0;
+}
+
+.os-qris-box {
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 14px;
+    border: 2px solid #3d9aff;
+    display: inline-block;
+    cursor: zoom-in;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.os-qris-box:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 14px 32px rgba(22, 133, 255, 0.32);
+}
+
+.os-qris-img {
+    display: block;
+    max-width: 100%;
+    width: 205px;
+    border-radius: 8px;
+}
+
+.os-qris-hint {
+    font-size: 0.77rem;
+    margin-top: 7px;
+}
+
+/* Rekening Bank */
+.os-bank-card {
+    background: #050f22;
+    border: 1.5px solid #2a466c;
+    margin: 12px 0;
+    padding: 13px 15px;
+}
+
+.os-bank-row {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.os-bank-name {
+    font-size: 0.78rem;
+}
+
+.os-bank-acc {
+    font: 800 1.16rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin: 3px 0;
+    letter-spacing: 0.05em;
+    color: #64b5ff;
+}
+
+.os-bank-holder {
+    font-size: 0.8rem;
+}
+
+.os-bank-holder strong {
+    color: #e5f0ff;
+}
+
+/* Form Unggah Bukti Bayar */
+.os-upload-zone {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #050f22;
+    border: 1.5px dashed #365d8d;
+}
+
+.os-upload-label {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #d6e6fb;
+    margin-bottom: 8px;
+}
+
+.os-upload-input {
+    display: block;
+    width: 100%;
+    padding: 9px 10px;
+    border-radius: 9px;
+    background: #07162d;
+    border: 1.5px solid #2a466c;
+    color: #eaf2ff;
+    font-size: 0.84rem;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+
+.os-upload-input:focus {
+    outline: none;
+    border-color: #3d9aff;
+}
+
+.os-field-err {
+    color: var(--bad);
+    font-size: 0.82rem;
+    margin: -4px 0 10px;
+}
+
+@keyframes osPreviewIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.os-preview-wrap {
+    display: none;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.os-preview-wrap.is-shown {
+    display: block;
+    animation: osPreviewIn 0.24s ease both;
+}
+
+.os-preview-img {
+    max-height: 185px;
+    border-radius: 10px;
+    border: 1.5px solid #2a466c;
+}
+
+.os-wa-btn {
+    margin-top: 12px;
+    text-align: center;
+    text-decoration: none;
+}
+
+/* Status Ditolak */
+.os-rejected-title {
+    color: var(--bad);
+}
+
+.os-rejected-desc {
+    margin: 6px 0 0;
+    font-size: 0.9rem;
+}
+
+/* Modal Zoom QRIS (Tanpa Blur) */
+@keyframes osZoomIn {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.os-qris-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 10, 24, 0.92);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 90;
+    cursor: zoom-out;
+}
+
+.os-qris-modal.open {
+    display: flex;
+}
+
+.os-qris-modal img {
+    max-width: 100%;
+    max-height: 85vh;
+    background: #ffffff;
+    padding: 16px;
+    border-radius: 18px;
+    border: 2px solid #3d9aff;
+    animation: osZoomIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Spinner Tombol Submit */
+.os-spin {
+    width: 17px;
+    height: 17px;
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: osSpin 0.7s linear infinite;
+}
+
+@keyframes osSpin {
+    to { transform: rotate(360deg); }
+}

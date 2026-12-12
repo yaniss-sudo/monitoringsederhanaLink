@@ -2,12 +2,16 @@
 
 @section('title', 'Kelola Paket')
 
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/admin-packages.css') }}">
+@endpush
+
 @section('content')
 <div class="page-header">
     <h1>Kelola Paket</h1>
 </div>
 
-<form class="card" method="POST" action="{{ route('admin.packages.store') }}" style="margin-bottom:24px;">
+<form class="card ap-add-card" method="POST" action="{{ route('admin.packages.store') }}" data-loading-form>
     @csrf
     <h2>Tambah Paket Baru</h2>
     <div class="grid">
@@ -38,43 +42,43 @@
         <div class="err">{{ $errors->first() }}</div>
     @endif
 
-    <div class="row" style="margin-top:14px;justify-content:space-between;">
+    <div class="row ap-add-foot">
         <button class="btn" type="submit">+ Tambah Paket</button>
-        <span class="muted">Durasi 5 menit sampai 10.080 menit (7 hari), sesuai batas dasbor WIDS.</span>
+        <span class="muted">Durasi 5 menit sampai 10.080 menit (7 hari), sesuai batas dasbor AXEN.</span>
     </div>
 </form>
 
 @forelse ($packages as $p)
-    <div class="card" style="margin-bottom:14px;">
-        <form id="update-pkg-{{ $p->id }}" method="POST" action="{{ route('admin.packages.update', $p) }}">
+    <div class="card ap-pkg-card {{ $p->is_active ? '' : 'is-hidden-pkg' }}">
+        <form id="update-pkg-{{ $p->id }}" method="POST" action="{{ route('admin.packages.update', $p) }}" data-loading-form>
             @csrf
             @method('PUT')
             <div class="grid">
                 <div>
-                    <label>Nama Paket</label>
-                    <input type="text" name="name" value="{{ $p->name }}" maxlength="60" required>
+                    <label for="pkg-name-{{ $p->id }}">Nama Paket</label>
+                    <input id="pkg-name-{{ $p->id }}" type="text" name="name" value="{{ $p->name }}" maxlength="60" required>
                 </div>
                 <div>
-                    <label>Durasi (menit)</label>
-                    <input type="number" name="duration_minutes" value="{{ $p->duration_minutes }}" min="5" max="10080" required>
+                    <label for="pkg-dur-{{ $p->id }}">Durasi (menit)</label>
+                    <input id="pkg-dur-{{ $p->id }}" type="number" name="duration_minutes" value="{{ $p->duration_minutes }}" min="5" max="10080" required>
                 </div>
                 <div>
-                    <label>Harga (Rp)</label>
-                    <input type="number" name="price" value="{{ $p->price }}" min="0" max="10000000" required>
+                    <label for="pkg-price-{{ $p->id }}">Harga (Rp)</label>
+                    <input id="pkg-price-{{ $p->id }}" type="number" name="price" value="{{ $p->price }}" min="0" max="10000000" required>
                 </div>
                 <div>
-                    <label>Urutan Tampil</label>
-                    <input type="number" name="sort_order" value="{{ $p->sort_order }}" min="0" max="999">
+                    <label for="pkg-order-{{ $p->id }}">Urutan Tampil</label>
+                    <input id="pkg-order-{{ $p->id }}" type="number" name="sort_order" value="{{ $p->sort_order }}" min="0" max="999">
                 </div>
             </div>
 
             <div>
-                <label>Deskripsi</label>
-                <input type="text" name="description" value="{{ $p->description }}" maxlength="160">
+                <label for="pkg-desc-{{ $p->id }}">Deskripsi</label>
+                <input id="pkg-desc-{{ $p->id }}" type="text" name="description" value="{{ $p->description }}" maxlength="160">
             </div>
         </form>
 
-        <div class="row" style="margin-top:14px;justify-content:space-between;border-top:1px solid var(--border);padding-top:12px;">
+        <div class="row ap-pkg-foot">
             <div class="row">
                 <span class="badge {{ $p->is_active ? 'paid' : 'rejected' }}">
                     {{ $p->is_active ? 'Tampil' : 'Disembunyikan' }}
@@ -85,7 +89,7 @@
             <div class="row">
                 <button class="btn small" type="submit" form="update-pkg-{{ $p->id }}">Simpan</button>
 
-                <form method="POST" action="{{ route('admin.packages.toggle', $p) }}" style="margin:0;">
+                <form method="POST" action="{{ route('admin.packages.toggle', $p) }}" class="ap-inline-form">
                     @csrf
                     @method('PATCH')
                     <button class="btn small ghost" type="submit">
@@ -93,8 +97,10 @@
                     </button>
                 </form>
 
-                <form method="POST" action="{{ route('admin.packages.destroy', $p) }}" style="margin:0;"
-                      onsubmit="return confirm('Hapus paket {{ $p->name }}? Riwayat pesanan tetap tersimpan.')">
+                <form method="POST"
+                      action="{{ route('admin.packages.destroy', $p) }}"
+                      class="ap-inline-form"
+                      data-confirm="Hapus paket {{ $p->name }}? Riwayat pesanan tetap tersimpan.">
                     @csrf
                     @method('DELETE')
                     <button class="btn small bad" type="submit">Hapus</button>
@@ -103,8 +109,12 @@
         </div>
     </div>
 @empty
-    <div class="card" style="text-align:center;padding:32px;">
+    <div class="card ap-empty">
         <span class="muted">Belum ada paket. Silakan tambahkan paket baru di atas.</span>
     </div>
 @endforelse
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/admin-packages.js') }}"></script>
+@endpush

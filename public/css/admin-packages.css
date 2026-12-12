@@ -1,0 +1,64 @@
+.ap-add-card {
+    margin-bottom: 24px;
+    border-color: rgba(100, 181, 255, 0.34);
+    background:
+        radial-gradient(circle at 96% 12%, rgba(22, 133, 255, 0.16), transparent 45%),
+        linear-gradient(145deg, rgba(13, 31, 61, 0.98), rgba(7, 19, 40, 0.99));
+}
+
+.ap-add-foot {
+    margin-top: 16px;
+    justify-content: space-between;
+}
+
+.ap-pkg-card {
+    margin-bottom: 14px;
+    transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.ap-pkg-card:hover {
+    border-color: var(--border-strong);
+}
+
+.ap-pkg-card.is-hidden-pkg {
+    opacity: 0.82;
+}
+
+.ap-pkg-foot {
+    margin-top: 16px;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: 14px;
+}
+
+.ap-inline-form {
+    margin: 0;
+}
+
+.ap-dur-preview {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.ap-empty {
+    text-align: center;
+    padding: 36px 20px;
+}
+
+.ap-spin {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: apSpin 0.7s linear infinite;
+}
+
+@keyframes apSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}

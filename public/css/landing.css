@@ -1,0 +1,231 @@
+.lp-hero {
+    padding: 36px 28px;
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 92% 18%, rgba(22, 133, 255, 0.22), transparent 46%),
+        linear-gradient(145deg, rgba(13, 31, 61, 0.98), rgba(7, 19, 40, 0.99));
+}
+
+.lp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    border: 1px solid rgba(100, 181, 255, 0.35);
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+}
+
+.lp-pill::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #64b5ff;
+    animation: axenPulse 2s ease-in-out infinite;
+}
+
+.lp-hero h1 {
+    font-size: 1.95rem;
+    letter-spacing: -0.025em;
+}
+
+.lp-hero p {
+    font-size: 1rem;
+    color: var(--muted);
+    max-width: 580px;
+    margin-bottom: 22px;
+}
+
+.lp-section {
+    margin-top: 38px;
+}
+
+.lp-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.lp-section-head h2 {
+    margin: 0;
+}
+
+.lp-search {
+    max-width: 250px;
+    padding: 8px 13px !important;
+    font-size: 0.88rem !important;
+}
+
+/* Langkah Penggunaan */
+.lp-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+}
+
+.lp-step-num {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: #07162d;
+    border: 1.5px solid #2a466c;
+    color: var(--accent-text);
+    font-size: 0.88rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.lp-steps .card:hover .lp-step-num {
+    background: var(--accent-soft);
+    border-color: #3d9aff;
+    color: #f1f7ff;
+}
+
+/* Kartu Paket */
+.lp-pkg-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.lp-pkg-card.hidden {
+    display: none;
+}
+
+.lp-pkg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.lp-pkg-dur {
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #07162d;
+    border: 1px solid #2a466c;
+    color: #9cd0ff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.lp-pkg-desc {
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin: 8px 0 18px;
+}
+
+.lp-pkg-foot {
+    margin-top: auto;
+    padding-top: 12px;
+}
+
+/* FAQ Accordion */
+@keyframes lpFaqOpen {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.lp-faq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.lp-faq {
+    background: linear-gradient(145deg, rgba(13, 31, 61, 0.96), rgba(7, 19, 40, 0.98));
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    overflow: hidden;
+    transition: border-color 0.2s ease;
+}
+
+.lp-faq:hover,
+.lp-faq[open] {
+    border-color: var(--border-strong);
+}
+
+.lp-faq summary {
+    list-style: none;
+    padding: 15px 18px;
+    font-weight: 700;
+    font-size: 0.94rem;
+    color: #e5f0ff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    user-select: none;
+}
+
+.lp-faq summary::-webkit-details-marker {
+    display: none;
+}
+
+.lp-faq summary::after {
+    content: "+";
+    font-size: 1.25rem;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--muted);
+    transition: transform 0.22s ease, color 0.22s ease;
+}
+
+.lp-faq[open] summary::after {
+    transform: rotate(45deg);
+    color: var(--accent-text);
+}
+
+.lp-faq[open] summary {
+    border-bottom: 1px solid var(--border);
+}
+
+.lp-faq p {
+    margin: 0;
+    padding: 14px 18px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    animation: lpFaqOpen 0.22s ease both;
+}
+
+/* Banner Bantuan */
+.lp-help {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+@media (max-width: 720px) {
+    .lp-steps { grid-template-columns: 1fr; }
+    .lp-hero { padding: 26px 20px; }
+    .lp-hero h1 { font-size: 1.55rem; }
+    .lp-search { max-width: 100%; }
+}

@@ -1,0 +1,120 @@
+.oc-wrap {
+    max-width: 480px;
+    margin: 0 auto;
+}
+
+.oc-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--muted);
+    transition: color 0.16s ease, transform 0.16s ease;
+}
+
+.oc-back:hover {
+    color: #f1f7ff;
+    transform: translateX(-2px);
+}
+
+.oc-sub {
+    margin-bottom: 18px;
+}
+
+/* Kartu Ringkasan Paket */
+.oc-pkg {
+    margin-bottom: 16px;
+    background:
+        radial-gradient(circle at 95% 15%, rgba(22, 133, 255, 0.2), transparent 50%),
+        linear-gradient(145deg, rgba(13, 31, 61, 0.98), rgba(7, 19, 40, 0.99));
+    border-color: rgba(100, 181, 255, 0.36);
+}
+
+.oc-pkg-top {
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.oc-pkg-kicker {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    color: var(--accent-text);
+    margin-bottom: 3px;
+}
+
+.oc-pkg-name {
+    font-size: 1.12rem;
+    color: #f1f7ff;
+}
+
+.oc-pkg-price {
+    margin-top: 10px;
+}
+
+/* Banner Autofill */
+@keyframes ocBannerIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.oc-autofill {
+    display: none;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: #07162d;
+    border-color: #2a466c;
+}
+
+.oc-autofill.is-shown {
+    display: block;
+    animation: ocBannerIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.oc-autofill-row {
+    justify-content: space-between;
+}
+
+.oc-autofill-text {
+    font-size: 0.86rem;
+    color: #d6e6fb;
+}
+
+/* Form & Hint */
+.oc-hint {
+    font-size: 0.82rem;
+    margin-top: 6px;
+    transition: color 0.16s ease;
+}
+
+.oc-hint.is-formatted {
+    color: var(--accent-text);
+    font-weight: 600;
+}
+
+.oc-submit {
+    margin-top: 22px;
+}
+
+.oc-spin {
+    width: 17px;
+    height: 17px;
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: ocSpin 0.7s linear infinite;
+}
+
+@keyframes ocSpin {
+    to { transform: rotate(360deg); }
+}
