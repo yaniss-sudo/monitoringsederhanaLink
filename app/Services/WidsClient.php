@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -19,17 +20,47 @@ class WidsClient
     }
 
     /**
-     * Menerbitkan voucher. Aman dipanggil ulang: WIDS mengembalikan voucher yang sama untuk referensi yang sama.
+     * Mengambil daftar node aktif dari server WIDS (di-cache 5 menit).
+     *
+     * @return array<int, array{code:string, name:string}>
+     */
+    public function getNodes(): array
+    {
+        return Cache::remember('wids_active_nodes', now()->addMinutes(5), function () {
+            try {
+                $res = $this->http()->get('/shop/nodes');
+
+                if ($res->successful()) {
+                    $items = $res->json('data') ?? $res->json() ?? [];
+                    return is_array($items) ? $items : [];
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            return [];
+        });
+    }
+
+    /**
+     * Menerbitkan voucher yang terikat pada node tertentu.
+     * Aman dipanggil ulang: WIDS mengembalikan voucher yang sama untuk referensi yang sama.
      *
      * @throws RuntimeException bila WIDS tidak terjangkau atau menolak
      */
-    public function issueVoucher(string $reference, int $durationMinutes): string
+    public function issueVoucher(string $reference, int $durationMinutes, ?string $nodeCode = null): string
     {
         try {
-            $res = $this->http()->post('/shop/vouchers', [
+            $payload = [
                 'reference'        => $reference,
                 'duration_minutes' => $durationMinutes,
-            ]);
+            ];
+
+            if ($nodeCode !== null && $nodeCode !== '') {
+                $payload['node_code'] = $nodeCode;
+            }
+
+            $res = $this->http()->post('/shop/vouchers', $payload);
         } catch (\Throwable $e) {
             throw new RuntimeException('Server WIDS tidak dapat dihubungi.');
         }

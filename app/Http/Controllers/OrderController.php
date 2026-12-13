@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\Package;
 use App\Services\Notifier;
+use App\Services\WidsClient;
 use App\Support\Format;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -12,24 +13,33 @@ use Illuminate\Support\Facades\Storage;
 
 class OrderController extends Controller
 {
-    public function create(Package $package)
+    public function create(Request $request, Package $package, WidsClient $wids)
     {
         abort_unless($package->is_active, 404);
 
-        return view('order.create', ['package' => $package]);
+        return view('order.create', [
+            'package'      => $package,
+            'nodes'        => $wids->getNodes(),
+            'selectedNode' => $request->query('node'),
+        ]);
     }
 
-    public function store(Request $request, Package $package, Notifier $notifier)
+    public function store(Request $request, Package $package, WidsClient $wids, Notifier $notifier)
     {
         abort_unless($package->is_active, 404);
+
+        $nodes = collect($wids->getNodes())->keyBy('code');
 
         $data = $request->validate([
             'customer_name'  => ['required', 'string', 'min:2', 'max:80'],
             'customer_phone' => ['required', 'string', 'max:25'],
+            'node_code'      => ['required', 'string', 'in:' . $nodes->keys()->implode(',')],
         ], [
             'customer_name.required'  => 'Nama wajib diisi.',
             'customer_name.min'       => 'Nama terlalu pendek.',
             'customer_phone.required' => 'Nomor WhatsApp wajib diisi.',
+            'node_code.required'      => 'Lokasi WiFi (Node) wajib dipilih.',
+            'node_code.in'            => 'Lokasi WiFi yang dipilih tidak valid atau sedang tidak aktif.',
         ]);
 
         $phone = Format::phone($data['customer_phone']);
@@ -46,12 +56,16 @@ class OrderController extends Controller
             ]);
         }
 
+        $selectedNode = $nodes->get($data['node_code']);
+
         $order = Order::create([
             'code'             => Order::newCode(),
             'package_id'       => $package->id,
             'package_name'     => $package->name,
             'duration_minutes' => $package->duration_minutes,
             'price'            => $package->price,
+            'node_code'        => $data['node_code'],
+            'node_name'        => $selectedNode['name'] ?? $data['node_code'],
             'customer_name'    => trim($data['customer_name']),
             'customer_phone'   => $phone,
             'status'           => Order::PENDING,
@@ -80,8 +94,8 @@ class OrderController extends Controller
         }
 
         $notifier->send(sprintf(
-            "Pesanan baru %s\nPaket: %s (%s)\nNama: %s\nWA: %s",
-            $order->code, $order->package_name, $order->priceLabel(), $order->customer_name, $order->customer_phone
+            "Pesanan baru %s\nLokasi: %s (%s)\nPaket: %s (%s)\nNama: %s\nWA: %s",
+            $order->code, $order->node_name, $order->node_code, $order->package_name, $order->priceLabel(), $order->customer_name, $order->customer_phone
         ));
 
         return redirect()->route('order.show', $order->code);
@@ -94,7 +108,6 @@ class OrderController extends Controller
         return view('order.show', ['order' => $order]);
     }
 
-    // Endpoint ringan untuk polling otomatis status pembayaran dari browser pelanggan
     public function statusJson(string $code)
     {
         $order = Order::where('code', strtoupper($code))->firstOrFail();
@@ -105,7 +118,6 @@ class OrderController extends Controller
         ]);
     }
 
-    // Konfirmasi pembayaran langsung via backend ke Payment Gateway internal (opsional cadangan)
     public function payViaGateway(string $code)
     {
         $order = Order::where('code', strtoupper($code))->firstOrFail();
@@ -133,7 +145,6 @@ class OrderController extends Controller
         }
     }
 
-    // Unggah bukti transfer & kirim ke Payment Gateway (127.0.0.1:8090) untuk verifikasi OCR + akun kasir
     public function uploadProof(Request $request, string $code, Notifier $notifier)
     {
         $order = Order::where('code', strtoupper($code))->firstOrFail();
@@ -160,7 +171,6 @@ class OrderController extends Controller
         $order->proof_uploaded_at = now();
         $order->save();
 
-        // Kirim gambar bukti bayar ke Payment Gateway internal (Port 8090)
         if ($order->gateway_trx_id) {
             try {
                 $gwRes = Http::withToken(env('GATEWAY_API_KEY'))
@@ -185,8 +195,8 @@ class OrderController extends Controller
         }
 
         $notifier->send(sprintf(
-            "Bukti bayar diunggah untuk %s\nPaket: %s (%s)\nNama: %s\nCek foto bukti di panel admin.",
-            $order->code, $order->package_name, $order->priceLabel(), $order->customer_name
+            "Bukti bayar diunggah untuk %s\nLokasi: %s\nPaket: %s (%s)\nNama: %s\nCek foto bukti di panel admin.",
+            $order->code, $order->node_name ?? '-', $order->package_name, $order->priceLabel(), $order->customer_name
         ));
 
         return back()->with('success', 'Bukti transfer berhasil diunggah. Menunggu konfirmasi admin.');

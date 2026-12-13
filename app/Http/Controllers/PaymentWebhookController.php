@@ -57,7 +57,7 @@ class PaymentWebhookController extends Controller
 
         // 3. Langsung panggil WidsClient (Port 8000) & simpan voucher ke Order
         try {
-            $voucherCode = $wids->issueVoucher($order->code, $order->duration_minutes);
+            $voucherCode = $wids->issueVoucher($order->code, $order->duration_minutes, $order->node_code);
 
             $order->update([
                 'voucher_code'  => $voucherCode,
@@ -74,8 +74,8 @@ class PaymentWebhookController extends Controller
         // 4. Notifikasi admin diisolasi agar tidak membatalkan respons sukses
         try {
             $notifier->send(sprintf(
-                "Pembayaran Otomatis Lunas (%s)\nPaket: %s\nPelanggan: %s\nVoucher Terbit: %s",
-                $order->code, $order->package_name, $order->customer_name, $voucherCode
+                "Pembayaran Otomatis Lunas (%s)\nLokasi: %s\nPaket: %s\nPelanggan: %s\nVoucher Terbit: %s",
+                $order->code, $order->node_name ?? '-', $order->package_name, $order->customer_name, $voucherCode
             ));
         } catch (\Throwable $e) {
             // Abaikan error notifikasi

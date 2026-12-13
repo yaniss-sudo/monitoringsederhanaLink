@@ -15,7 +15,9 @@ class Order extends Model
     protected $fillable = [
         'code', 'gateway_trx_id', 'gateway_pay_url',
         'package_id', 'package_name', 'duration_minutes', 'price',
-        'customer_name', 'customer_phone', 'status', 'voucher_code', 'voucher_error', 'paid_at',
+        'node_code', 'node_name',
+        'customer_name', 'customer_phone', 'status', 'processed_by',
+        'voucher_code', 'voucher_error', 'paid_at',
     ];
 
     protected $casts = [
@@ -32,6 +34,11 @@ class Order extends Model
         } while (static::where('code', $code)->exists());
 
         return $code;
+    }
+
+    public function processor()
+    {
+        return $this->belongsTo(User::class, 'processed_by');
     }
 
     public function durationLabel(): string
