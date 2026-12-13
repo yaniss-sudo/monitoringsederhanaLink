@@ -4,48 +4,54 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Notifier;
-use App\Services\WidsClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class CashierRegisterController extends Controller
 {
-    public function create(WidsClient $wids)
+    public function create()
     {
-        $nodes = $wids->getNodes();
-        return view('auth.cashier-register', compact('nodes'));
+        return view('auth.cashier-register');
     }
 
-    public function store(Request $request, WidsClient $wids, Notifier $notifier)
+    public function store(Request $request, Notifier $notifier)
     {
-        $nodes = collect($wids->getNodes())->keyBy('code');
-
         $data = $request->validate([
-            'name'      => ['required', 'string', 'max:100'],
-            'email'     => ['required', 'email', 'unique:users,email'],
-            'phone'     => ['required', 'string', 'max:20'],
-            'node_code' => ['required', 'string', 'in:' . $nodes->keys()->implode(',')],
-            'password'  => ['required', 'string', 'min:8', 'confirmed'],
+            'name'         => ['required', 'string', 'max:100'],
+            'nik'          => ['required', 'digits:16', 'unique:users,nik'],
+            'email'        => ['required', 'email', 'unique:users,email'],
+            'phone'        => ['required', 'string', 'max:20'],
+            'address'      => ['required', 'string', 'max:255'],
+            'ktp_photo'    => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'selfie_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'password'     => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'node_code.in' => 'Lokasi node tidak valid atau sedang tidak aktif di WIDS.',
+            'nik.digits'            => 'NIK harus terdiri dari 16 digit angka.',
+            'nik.unique'            => 'NIK ini sudah terdaftar sebelumnya.',
+            'email.unique'          => 'Email ini sudah terdaftar.',
+            'ktp_photo.required'    => 'Foto KTP wajib diunggah.',
+            'selfie_photo.required' => 'Foto diri (selfie) wajib diunggah.',
         ]);
 
-        $selectedNode = $nodes->get($data['node_code']);
+        $ktpPath    = $request->file('ktp_photo')->store('cashiers/ktp', 'public');
+        $selfiePath = $request->file('selfie_photo')->store('cashiers/selfie', 'public');
 
-        $user = User::create([
-            'name'      => $data['name'],
-            'email'     => $data['email'],
-            'phone'     => $data['phone'],
-            'node_code' => $data['node_code'],
-            'node_name' => $selectedNode['name'] ?? $data['node_code'],
-            'password'  => Hash::make($data['password']),
-            'role'      => User::ROLE_CASHIER,
-            'status'    => User::STATUS_PENDING,
+        User::create([
+            'name'        => trim($data['name']),
+            'nik'         => $data['nik'],
+            'email'       => strtolower(trim($data['email'])),
+            'phone'       => trim($data['phone']),
+            'address'     => trim($data['address']),
+            'ktp_path'    => $ktpPath,
+            'selfie_path' => $selfiePath,
+            'password'    => Hash::make($data['password']),
+            'role'        => User::ROLE_CASHIER,
+            'status'      => User::STATUS_PENDING,
         ]);
 
-        $notifier->send("🆕 *Pendaftaran Kasir Baru*\nNama: {$user->name}\nNode: {$user->node_name} ({$user->node_code})\nTinjau di panel Admin.");
+        $notifier->send("🆕 *Pendaftaran Mitra Kasir Baru*\nNama: {$data['name']}\nNIK: {$data['nik']}\nWA: {$data['phone']}\nSilakan verifikasi KTP & tetapkan Node di panel Admin Pengelola.");
 
         return redirect()->route('login')
-            ->with('status', 'Pendaftaran berhasil! Tunggu persetujuan Admin sebelum login.');
+            ->with('status', 'Pendaftaran dan berkas identitas terkirim! Silakan tunggu Admin Pengelola menyetujui dan menetapkan lokasi Node Anda.');
     }
 }

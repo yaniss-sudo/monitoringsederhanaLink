@@ -31,7 +31,12 @@
     <div class="os-summary">
         <div>
             <div class="os-summary-name">{{ $order->package_name }}</div>
-            <div class="muted os-summary-dur">Durasi aktif {{ $order->durationLabel() }}</div>
+            <div class="muted os-summary-dur">
+                Durasi aktif {{ $order->durationLabel() }}
+                @if ($order->node_name)
+                    &middot; Lokasi: <strong>{{ $order->node_name }}</strong>
+                @endif
+            </div>
         </div>
         <div class="os-summary-price">{{ $order->priceLabel() }}</div>
     </div>
@@ -46,12 +51,17 @@
     @if ($order->status === \App\Models\Order::PAID && $order->voucher_code)
         <div class="card">
             <div class="os-center">
-                <span class="os-badge-ok">Voucher Aktif & Siap Dipakai</span>
+                <span class="os-badge-ok">Voucher Aktif &amp; Siap Dipakai</span>
             </div>
 
             <div class="os-voucher-hero">
                 <div class="os-voucher-kicker">Kode Voucher Wi-Fi</div>
                 <div class="code" id="voucher">{{ $order->voucher_code }}</div>
+                @if ($order->node_name)
+                    <div class="muted" style="font-size: 0.85rem; margin-top: 6px;">
+                        Khusus lokasi: <strong>{{ $order->node_name }} ({{ $order->node_code }})</strong>
+                    </div>
+                @endif
             </div>
 
             <div class="row os-action-row">
@@ -60,7 +70,14 @@
             </div>
 
             <ol class="muted os-steps">
-                <li>Sambungkan perangkat ke Wi-Fi @if (config('shop.wifi_name'))<strong>{{ config('shop.wifi_name') }}</strong>@endif.</li>
+                <li>
+                    Sambungkan perangkat ke Wi-Fi
+                    @if ($order->node_name)
+                        di lokasi <strong>{{ $order->node_name }}</strong>
+                    @elseif (config('shop.wifi_name'))
+                        <strong>{{ config('shop.wifi_name') }}</strong>
+                    @endif.
+                </li>
                 <li>Buka halaman login captive portal, lalu masukkan kode di atas.</li>
                 <li>Masa aktif <strong>{{ $order->durationLabel() }}</strong> mulai berjalan saat login pertama kali.</li>
             </ol>
@@ -85,7 +102,7 @@
 
             <div class="os-gateway-box">
                 <div class="os-gateway-badge">AXEN Pay &middot; Verifikasi OCR Otomatis</div>
-                <div class="os-gateway-title">Transfer & Unggah Bukti Pembayaran</div>
+                <div class="os-gateway-title">Transfer &amp; Unggah Bukti Pembayaran</div>
                 <p class="muted os-gateway-desc">
                     Bayar tepat sebesar <strong>{{ $order->priceLabel() }}</strong>
                     <button type="button" class="btn small ghost os-copy-inline" data-copy="{{ $order->price }}" data-copy-msg="Nominal {{ $order->price }} tersalin ✓">Salin nominal</button>
@@ -140,7 +157,7 @@
                     </div>
 
                     <button type="submit" class="btn block" id="proof-submit-btn">
-                        Kirim & Verifikasi Bukti Bayar ({{ $order->priceLabel() }})
+                        Kirim &amp; Verifikasi Bukti Bayar ({{ $order->priceLabel() }})
                     </button>
                 </form>
             </div>

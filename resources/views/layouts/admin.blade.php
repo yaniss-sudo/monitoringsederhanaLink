@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f0c0a">
-    <title>@yield('title', 'Admin') — Panel AXEN</title>
+    <title>@yield('title', 'Panel') — {{ config('shop.name', 'AXEN') }}</title>
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
     @stack('styles')
     <link rel="preload" href="{{ asset('fonts/Montserrat-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -20,7 +20,9 @@
                         <circle cx="24" cy="37" r="3.5" fill="currentColor"/>
                     </svg>
                     <span>{{ config('shop.name', 'AXEN') }}</span>
-                    <span class="admin-badge">Admin</span>
+                    <span class="admin-badge">
+                        {{ auth()->user()->isAdmin() ? 'Pengelola' : 'Mitra Kasir' }}
+                    </span>
                 </a>
 
                 <nav class="admin-links">
@@ -28,10 +30,27 @@
                        class="admin-link {{ request()->routeIs('admin.orders*') ? 'active' : '' }}">
                         Pesanan
                     </a>
-                    <a href="{{ route('admin.packages') }}"
-                       class="admin-link {{ request()->routeIs('admin.packages*') ? 'active' : '' }}">
-                        Paket
+
+                    <a href="{{ route('admin.stocks') }}"
+                       class="admin-link {{ request()->routeIs('admin.stocks*') ? 'active' : '' }}">
+                        {{ auth()->user()->isAdmin() ? 'Request Stok' : 'Stok & Request' }}
                     </a>
+
+                    <a href="{{ route('admin.finance') }}"
+                       class="admin-link {{ request()->routeIs('admin.finance*') ? 'active' : '' }}">
+                        Keuangan
+                    </a>
+
+                    @if (auth()->user()->isAdmin())
+                        <a href="{{ route('admin.cashiers') }}"
+                           class="admin-link {{ request()->routeIs('admin.cashiers*') ? 'active' : '' }}">
+                            Mitra Kasir
+                        </a>
+                        <a href="{{ route('admin.packages') }}"
+                           class="admin-link {{ request()->routeIs('admin.packages*') ? 'active' : '' }}">
+                            Paket
+                        </a>
+                    @endif
                 </nav>
             </div>
 

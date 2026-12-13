@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashierStock;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\User;
 use App\Services\Notifier;
 use App\Services\WidsClient;
 use App\Support\Format;
@@ -17,9 +19,16 @@ class OrderController extends Controller
     {
         abort_unless($package->is_active, 404);
 
+        $stockByNode = $this->getStockMapForPackage($package->id);
+
+        $nodes = collect($wids->getNodes())->map(function (array $node) use ($stockByNode) {
+            $node['stock'] = (int) ($stockByNode[$node['code']] ?? 0);
+            return $node;
+        })->all();
+
         return view('order.create', [
             'package'      => $package,
-            'nodes'        => $wids->getNodes(),
+            'nodes'        => $nodes,
             'selectedNode' => $request->query('node'),
         ]);
     }
@@ -41,6 +50,16 @@ class OrderController extends Controller
             'node_code.required'      => 'Lokasi WiFi (Node) wajib dipilih.',
             'node_code.in'            => 'Lokasi WiFi yang dipilih tidak valid atau sedang tidak aktif.',
         ]);
+
+        // Cek ketersediaan stok kuota voucher pada Node yang dipilih pelanggan
+        $stockByNode    = $this->getStockMapForPackage($package->id);
+        $availableStock = (int) ($stockByNode[$data['node_code']] ?? 0);
+
+        if ($availableStock < 1) {
+            return back()->withInput()->withErrors([
+                'node_code' => 'Maaf, stok voucher paket ini sedang habis di lokasi WiFi yang dipilih. Silakan pilih lokasi lain atau tunggu mitra mengisi ulang stok.',
+            ]);
+        }
 
         $phone = Format::phone($data['customer_phone']);
         if ($phone === null) {
@@ -200,5 +219,33 @@ class OrderController extends Controller
         ));
 
         return back()->with('success', 'Bukti transfer berhasil diunggah. Menunggu konfirmasi admin.');
+    }
+
+    /**
+     * Mengembalikan peta [node_code => sisa_stok_voucher] berdasarkan kasir aktif yang bertugas di node tersebut.
+     *
+     * @return array<string, int>
+     */
+    private function getStockMapForPackage(int $packageId): array
+    {
+        $cashierNodeMap = User::where('role', User::ROLE_CASHIER)
+            ->where('status', User::STATUS_ACTIVE)
+            ->whereNotNull('node_code')
+            ->pluck('node_code', 'id'); // [user_id => node_code]
+
+        if ($cashierNodeMap->isEmpty()) {
+            return [];
+        }
+
+        $stocks = CashierStock::whereIn('user_id', $cashierNodeMap->keys())
+            ->where('package_id', $packageId)
+            ->pluck('remaining_qty', 'user_id'); // [user_id => remaining_qty]
+
+        $result = [];
+        foreach ($cashierNodeMap as $userId => $nodeCode) {
+            $result[$nodeCode] = (int) ($stocks[$userId] ?? 0);
+        }
+
+        return $result;
     }
 }

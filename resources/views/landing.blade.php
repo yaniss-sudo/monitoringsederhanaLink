@@ -27,18 +27,18 @@
     <ol class="lp-steps">
         <li class="card interactive">
             <span class="lp-step-num">1</span>
-            <div><strong>Pilih paket</strong></div>
-            <p class="muted" style="margin:4px 0 0;font-size:.88rem">Tentukan durasi akses internet yang kamu butuhkan.</p>
+            <div><strong>Pilih paket &amp; lokasi</strong></div>
+            <p class="muted" style="margin:4px 0 0;font-size:.88rem">Tentukan durasi akses internet dan lokasi WiFi (Node) tempatmu berada.</p>
         </li>
         <li class="card interactive">
             <span class="lp-step-num">2</span>
             <div><strong>Bayar</strong></div>
-            <p class="muted" style="margin:4px 0 0;font-size:.88rem">Transfer atau scan QRIS, lalu admin mengonfirmasi pembayaran.</p>
+            <p class="muted" style="margin:4px 0 0;font-size:.88rem">Transfer, scan QRIS, atau bayar tunai ke kasir lokasi.</p>
         </li>
         <li class="card interactive">
             <span class="lp-step-num">3</span>
             <div><strong>Terima voucher</strong></div>
-            <p class="muted" style="margin:4px 0 0;font-size:.88rem">Kode muncul di halaman pesananmu. Masukkan di halaman login Wi-Fi.</p>
+            <p class="muted" style="margin:4px 0 0;font-size:.88rem">Kode muncul di halaman pesananmu dan berlaku di lokasi WiFi tersebut.</p>
         </li>
     </ol>
 </section>
@@ -63,7 +63,7 @@
                 <p class="lp-pkg-desc">{{ $p->description }}</p>
             @endif
             <div class="lp-pkg-foot">
-                <a class="btn block" href="{{ route('order.create', $p) }}">Pesan sekarang</a>
+                <a class="btn block" href="{{ route('order.create', array_filter(['package' => $p, 'node' => request('node')])) }}">Pesan sekarang</a>
             </div>
         </div>
         @if ($loop->last)</div>@endif
@@ -81,12 +81,16 @@
             <p>Sejak kode pertama kali dipakai untuk login di Wi-Fi, bukan sejak pembelian.</p>
         </details>
         <details class="lp-faq">
+            <summary>Apakah voucher bisa dipakai di lokasi WiFi lain?</summary>
+            <p>Tidak. Voucher hanya berlaku di lokasi WiFi (Node) yang kamu pilih saat pembelian.</p>
+        </details>
+        <details class="lp-faq">
             <summary>Bisa dipakai di beberapa perangkat?</summary>
             <p>Satu voucher terkunci ke satu perangkat yang pertama kali memakainya.</p>
         </details>
         <details class="lp-faq">
             <summary>Bagaimana jika voucher belum muncul setelah bayar?</summary>
-            <p>Admin perlu mengecek pembayaranmu lebih dulu. Halaman pesanan memperbarui diri otomatis @if (config('shop.contact_wa')) dan kamu bisa menghubungi admin lewat WhatsApp @endif.</p>
+            <p>Admin atau kasir lokasi perlu mengecek pembayaranmu lebih dulu. Halaman pesanan memperbarui diri otomatis @if (config('shop.contact_wa')) dan kamu bisa menghubungi admin lewat WhatsApp @endif.</p>
         </details>
         <details class="lp-faq">
             <summary>Bagaimana cara melihat sisa waktu?</summary>
@@ -114,7 +118,6 @@
 
 @push('scripts')
     <script src="{{ asset('js/landing.js') }}"></script>
-    {{-- Hero 3D (three.js disalin lokal, tanpa CDN). Gagal/tidak didukung -> hero tetap tampil tanpa 3D. --}}
     <script type="importmap">{"imports":{"three":"{{ asset('js/vendor/three/three.module.min.js') }}","three/addons/":"{{ asset('js/vendor/three/addons/') }}/"}}</script>
     <script type="module" src="{{ asset('js/hero3d.js') }}"></script>
 @endpush

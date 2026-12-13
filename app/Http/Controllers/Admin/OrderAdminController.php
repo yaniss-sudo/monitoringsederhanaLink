@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CashierStock;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\User;
 use App\Services\WidsClient;
 use App\Support\Format;
 use Illuminate\Http\Request;
@@ -30,12 +32,17 @@ class OrderAdminController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $myStocks = $user->isCashier()
+            ? $user->stocks()->pluck('remaining_qty', 'package_id')
+            : collect();
+
         return view('admin.orders', [
             'orders'   => $orders,
             'filter'   => $filter,
             'pending'  => (clone $baseQuery)->where('status', Order::PENDING)->count(),
             'packages' => Package::where('is_active', true)->get(),
             'nodes'    => $user->isAdmin() ? $wids->getNodes() : [],
+            'myStocks' => $myStocks,
         ]);
     }
 
@@ -55,6 +62,12 @@ class OrderAdminController extends Controller
 
         if ($user->isCashier()) {
             abort_unless((bool) $user->node_code, 403, 'Akun kasir belum memiliki penempatan Node.');
+
+            // Cek apakah kasir memiliki stok kuota untuk paket ini
+            if ($user->stockForPackage($package->id) < 1) {
+                return back()->with('error', "Stok kuota {$package->name} Anda habis (0). Ajukan request stok ke Admin Pengelola terlebih dahulu.");
+            }
+
             $nodeCode = $user->node_code;
             $nodeName = $user->node_name ?? $nodeCode;
         } else {
@@ -81,26 +94,31 @@ class OrderAdminController extends Controller
             'paid_at'          => now(),
         ]);
 
-        return $this->issue($order, $wids);
+        return $this->issue($order, $wids, 'cash');
     }
 
-    /** Admin/Kasir sudah mengecek pembayaran -> tandai lunas dan terbitkan voucher di WIDS. */
+    /** Admin/Kasir sudah mengecek pembayaran -> tandai lunas, potong stok kasir, & terbitkan voucher di WIDS. */
     public function confirm(Request $request, Order $order, WidsClient $wids)
     {
         $this->authorizeOrderNode($request, $order);
+
+        $user = $request->user();
+        if ($user->isCashier() && $order->package_id && $user->stockForPackage($order->package_id) < 1) {
+            return back()->with('error', "Stok kuota {$order->package_name} Anda habis (0). Ajukan request stok terlebih dahulu sebelum menyetujui pesanan ini.");
+        }
 
         $changed = Order::whereKey($order->id)->where('status', Order::PENDING)
             ->update([
                 'status'       => Order::PAID,
                 'paid_at'      => now(),
-                'processed_by' => $request->user()->id,
+                'processed_by' => $user->id,
             ]);
 
         if (!$changed) {
             return back()->with('error', 'Pesanan ini sudah diproses.');
         }
 
-        return $this->issue($order->refresh(), $wids);
+        return $this->issue($order->refresh(), $wids, 'transfer');
     }
 
     public function reject(Request $request, Order $order)
@@ -119,7 +137,6 @@ class OrderAdminController extends Controller
         );
     }
 
-    /** Pembayaran sudah dicatat tetapi voucher gagal terbit (mis. WIDS sedang mati). */
     public function retry(Request $request, Order $order, WidsClient $wids)
     {
         $this->authorizeOrderNode($request, $order);
@@ -128,7 +145,7 @@ class OrderAdminController extends Controller
             return back()->with('error', 'Pesanan ini tidak perlu diterbitkan ulang.');
         }
 
-        return $this->issue($order, $wids);
+        return $this->issue($order, $wids, 'transfer');
     }
 
     private function authorizeOrderNode(Request $request, Order $order): void
@@ -139,11 +156,41 @@ class OrderAdminController extends Controller
         }
     }
 
-    private function issue(Order $order, WidsClient $wids)
+    private function issue(Order $order, WidsClient $wids, string $method = 'transfer')
     {
         try {
             $code = $wids->issueVoucher($order->code, $order->duration_minutes, $order->node_code);
             $order->update(['voucher_code' => $code, 'voucher_error' => null]);
+
+            // Potong 1 kuota stok milik kasir pemegang Node terkait
+            $nodeCashier = User::where('role', User::ROLE_CASHIER)
+                ->where('status', User::STATUS_ACTIVE)
+                ->where('node_code', $order->node_code)
+                ->first();
+
+            if ($nodeCashier && $order->package_id) {
+                CashierStock::where('user_id', $nodeCashier->id)
+                    ->where('package_id', $order->package_id)
+                    ->where('remaining_qty', '>', 0)
+                    ->decrement('remaining_qty', 1);
+            }
+
+            // Kirim salinan Nota Ritel ke WIDS Master (Port 8000)
+            $wids->sendInvoice([
+                'invoice_code'   => $order->code,
+                'type'           => 'retail',
+                'node_code'      => $order->node_code,
+                'node_name'      => $order->node_name,
+                'cashier_name'   => $nodeCashier?->name ?? $order->processor?->name,
+                'cashier_email'  => $nodeCashier?->email ?? $order->processor?->email,
+                'customer_name'  => $order->customer_name,
+                'description'    => "{$order->package_name} (Voucher: {$code})",
+                'voucher_qty'    => 1,
+                'amount'         => (int) $order->price,
+                'payment_method' => $method,
+                'proof_url'      => $order->proof_path ? asset('storage/' . $order->proof_path) : null,
+                'issued_at'      => now()->toIso8601String(),
+            ]);
 
             return back()->with('success', "Voucher {$code} terbit untuk pesanan {$order->code} ({$order->node_name}).");
         } catch (\Throwable $e) {

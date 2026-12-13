@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f0c0a">
-    <title>Masuk Admin — {{ config('shop.name', 'AXEN') }}</title>
+    <title>Masuk Admin &amp; Kasir — {{ config('shop.name', 'AXEN') }}</title>
     <link rel="stylesheet" href="{{ asset('css/admin-login.css') }}">
     <link rel="preload" href="{{ asset('fonts/Montserrat-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('css/axen-theme.css') }}">
@@ -20,9 +20,15 @@
                     <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
             </div>
-            <h1>Masuk Admin</h1>
-            <p>Kelola pesanan dan paket voucher {{ config('shop.name', 'AXEN') }}</p>
+            <h1>Masuk Panel</h1>
+            <p>Kelola pesanan dan voucher {{ config('shop.name', 'AXEN') }}</p>
         </div>
+
+        @if (session('status'))
+            <div class="login-alert" role="status" style="border-color: #22c55e; color: #86efac;">
+                {{ session('status') }}
+            </div>
+        @endif
 
         @if ($errors->any())
             <div class="login-alert" role="alert">
@@ -41,7 +47,7 @@
                     name="email"
                     type="email"
                     value="{{ old('email') }}"
-                    placeholder="admin@domain.com"
+                    placeholder="email@domain.com"
                     autocomplete="username"
                     autofocus
                     required
@@ -72,8 +78,9 @@
             <button class="login-btn" id="login-submit-btn" type="submit">Masuk</button>
         </form>
 
-        <div class="login-footer">
-            <a href="{{ route('landing') }}">&larr; Kembali ke beranda toko</a>
+        <div class="login-footer" style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <a href="{{ route('landing') }}">&larr; Kembali ke toko</a>
+            <a href="{{ route('cashier.register') }}">Daftar sebagai kasir &rarr;</a>
         </div>
     </div>
 

@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/** Klien untuk API dasbor WIDS (/api/shop/*). Dipanggil dari server, bukan dari browser pelanggan. */
 class WidsClient
 {
     private function http(): PendingRequest
@@ -20,7 +19,7 @@ class WidsClient
     }
 
     /**
-     * Mengambil daftar node aktif dari server WIDS (di-cache 5 menit).
+     * Mengambil daftar node aktif dari server WIDS.
      *
      * @return array<int, array{code:string, name:string}>
      */
@@ -43,10 +42,49 @@ class WidsClient
     }
 
     /**
-     * Menerbitkan voucher yang terikat pada node tertentu.
-     * Aman dipanggil ulang: WIDS mengembalikan voucher yang sama untuk referensi yang sama.
+     * Memverifikasi akun Admin Pengelola wids-shop ke server WIDS Master (port 8000).
      *
-     * @throws RuntimeException bila WIDS tidak terjangkau atau menolak
+     * @return array{name:string, email:string, phone:?string}|null
+     * @throws RuntimeException
+     */
+    public function verifyShopAdminLogin(string $email, string $password): ?array
+    {
+        try {
+            $res = $this->http()->post('/shop/admins/login', [
+                'email'    => $email,
+                'password' => $password,
+            ]);
+        } catch (\Throwable $e) {
+            return null; // Fallback ke akun lokal jika WIDS sedang tidak terjangkau
+        }
+
+        if ($res->status() === 404) {
+            return null;
+        }
+
+        if (!$res->successful()) {
+            throw new RuntimeException($res->json('message') ?? 'Login Admin Pengelola ditolak oleh WIDS Master.');
+        }
+
+        return $res->json('admin') ?? $res->json();
+    }
+
+    /**
+     * Mengirim salinan nota (grosir maupun ritel) ke Buku Besar WIDS Master (port 8000).
+     */
+    public function sendInvoice(array $payload): void
+    {
+        try {
+            $this->http()->post('/shop/invoices', $payload);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Menerbitkan voucher yang terikat pada node tertentu.
+     *
+     * @throws RuntimeException
      */
     public function issueVoucher(string $reference, int $durationMinutes, ?string $nodeCode = null): string
     {
@@ -73,10 +111,7 @@ class WidsClient
     }
 
     /**
-     * Status voucher. Mengembalikan null bila kode tidak ditemukan.
-     *
-     * @return array{code:string,status:string,duration_minutes:int,remaining_seconds:?int,expires_at:?string}|null
-     * @throws RuntimeException bila WIDS tidak terjangkau
+     * Status voucher dari WIDS.
      */
     public function voucherStatus(string $code): ?array
     {
