@@ -7,13 +7,18 @@
 @endpush
 
 @section('content')
-<section class="card lp-hero">
-    <span class="lp-pill">Voucher Wi-Fi Instan</span>
-    <h1>{{ config('shop.name') }}</h1>
-    <p>{{ config('shop.tagline') }}</p>
-    <div class="row">
-        <a class="btn" href="#paket">Pilih paket</a>
-        <a class="btn ghost" href="{{ route('check.form') }}">Cek sisa waktu</a>
+<section class="hero3d" id="hero3d" aria-label="{{ config('shop.name') }}">
+    <canvas class="hero3d-canvas" id="hero3d-canvas" aria-hidden="true"></canvas>
+    <div class="hero3d-inner">
+        <div class="hero3d-copy">
+            <span class="lp-pill">Voucher Wi-Fi Instan</span>
+            <h1>{{ config('shop.name') }}</h1>
+            <p>{{ config('shop.tagline') }}</p>
+            <div class="row">
+                <a class="btn" href="#paket">Pilih paket</a>
+                <a class="btn ghost" href="{{ route('check.form') }}">Cek sisa waktu</a>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -109,4 +114,7 @@
 
 @push('scripts')
     <script src="{{ asset('js/landing.js') }}"></script>
+    {{-- Hero 3D (three.js disalin lokal, tanpa CDN). Gagal/tidak didukung -> hero tetap tampil tanpa 3D. --}}
+    <script type="importmap">{"imports":{"three":"{{ asset('js/vendor/three/three.module.min.js') }}","three/addons/":"{{ asset('js/vendor/three/addons/') }}/"}}</script>
+    <script type="module" src="{{ asset('js/hero3d.js') }}"></script>
 @endpush

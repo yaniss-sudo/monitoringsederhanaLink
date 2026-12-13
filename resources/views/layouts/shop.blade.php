@@ -3,13 +3,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#060e20">
+    <meta name="theme-color" content="#a8501f">
     <title>@yield('title', config('shop.name'))</title>
     @yield('head')
     <link rel="stylesheet" href="{{ asset('css/shop.css') }}">
     @stack('styles')
+    {{-- Tema oranye-hitam: wajib paling akhir agar menimpa css lama --}}
+    <link rel="preload" href="{{ asset('fonts/Montserrat-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ asset('css/axen-theme.css') }}">
+    <script>if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('rv');</script>
 </head>
-<body>
+<body class="shop">
 <header class="top">
     <div class="wrap">
         <a class="brand" href="{{ route('landing') }}">
@@ -46,6 +50,7 @@
 <div id="glass-toast" class="glass-toast" role="status" aria-live="polite"></div>
 
 <script src="{{ asset('js/shop.js') }}"></script>
+<script src="{{ asset('js/axen-theme.js') }}" defer></script>
 @stack('scripts')
 </body>
 </html>

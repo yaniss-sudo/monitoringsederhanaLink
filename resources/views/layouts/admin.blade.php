@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#060e20">
+    <meta name="theme-color" content="#0f0c0a">
     <title>@yield('title', 'Admin') — Panel AXEN</title>
     <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
     @stack('styles')
+    <link rel="preload" href="{{ asset('fonts/Montserrat-latin-variable.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ asset('css/axen-theme.css') }}">
 </head>
-<body>
+<body class="admin">
     <header class="admin-nav">
         <div class="admin-nav-inner">
             <div class="admin-nav-left">
