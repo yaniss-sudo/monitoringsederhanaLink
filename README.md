@@ -1,49 +1,56 @@
-# WIDS Shop — Web Pelanggan & Pemesanan Voucher Wi-Fi
+# WIDS Shop — Web Pelanggan, Mitra Kasir & Pemesanan Voucher Wi-Fi
 
-Aplikasi Laravel **terpisah** dari **OVERSEE** (dasbor administrator & mesin WIDS) yang berfungsi sebagai etalase pelanggan dan kasir otomatis. Pelanggan dapat melihat paket, memesan voucher, mengunggah bukti bayar langsung di dalam *captive portal* maupun akses publik, menerima kode voucher secara instan setelah diverifikasi otomatis oleh **Payment Gateway Simulator (OCR)**, dan mengecek sisa waktu aktif.
+Aplikasi Laravel **terpisah** dari **OVERSEE** (pusat kendali WIDS) yang berfungsi sebagai etalase pelanggan, portal kemitraan kasir per node, dan sistem distribusi stok voucher Wi-Fi. Pelanggan dapat melihat katalog paket, mengecek ketersediaan stok voucher pada masing-masing lokasi Wi-Fi (*node*), memesan voucher, mengunggah bukti bayar langsung di dalam *captive portal* maupun akses publik, menerima kode voucher terkunci node secara instan setelah diverifikasi otomatis oleh **Payment Gateway Simulator (OCR)**, dan mengecek sisa waktu aktif.
+
+> **Prasyarat Ekosistem Terkait:** Sebelum menjalankan sistem secara penuh, pastikan dua proyek pendukung berikut telah diinstal dan dikonfigurasi:
+> 1. **Payment Gateway Simulator (OCR):** https://github.com/yaniss-sudo/PaymentsMonitoringSederhana
+> 2. **OVERSEE (Pusat WIDS, Voucher Terkunci Node & Buku Besar Master):** https://github.com/yaniss-sudo/monitoringsederhana
 
 ```text
- Pelanggan (HP) ──► [ WIDS Shop :8080 ]  ──(127.0.0.1, Bearer GATEWAY_API_KEY)──►  [ Payment Gateway :8090 ] (Privat)
-- Landing & katalog paket                                                            • Tesseract OCR bukti transfer
-- Upload bukti bayar lokal                                                           • Validasi nominal & akun kasir
-- Polling status otomatis                                                            • Anti-duplikat SHA-256
-- Tombol Login Wi-Fi otomatis                                                        • Webhook HMAC-SHA256 ──┐
-- Cek sisa waktu voucher                                                                                      │
-- Panel kasir /admin (SQLite)  ◄─────────(POST /api/payment/webhook + HMAC Signature)─────────────────────────┘
+ Pelanggan & Mitra ──► [ WIDS Shop :8080 ]  ──(127.0.0.1, Bearer GATEWAY_API_KEY)──►  [ Payment Gateway :8090 ] (Privat)
+- Cek stok per Node & pesan paket                                                       • Tesseract OCR bukti transfer
+- Upload bukti bayar & polling status                                                   • Validasi nominal & akun kasir
+- Pendaftaran Mitra Kasir (/kasir/daftar)                                               • Anti-duplikat SHA-256
+- Panel Pengelola & Kasir (/admin)  ◄───(POST /api/payment/webhook + HMAC)──────────────┘
          │
-         └──────────────(server ke server, Bearer WIDS_SHOP_API_KEY)──────────────►  [ OVERSEE :8000 ]
-                                                                                      • POST /api/shop/vouchers
-                                                                                      • GET  /api/shop/vouchers/{code}
-                                                                                      • Tabel vouchers & ESP32 Router
+         └──────────────(server ke server, Bearer WIDS_SHOP_API_KEY)──────────────►  [ OVERSEE :8000 ] (Admin Master)
+- GET  /api/shop/nodes           (sinkronisasi daftar node aktif)
+- POST /api/shop/admins/login    (verifikasi akun Admin Pengelola toko)
+- POST /api/shop/vouchers        (terbitkan voucher terkunci node_code)
+- GET  /api/shop/vouchers/{code} (cek status & sisa waktu voucher)
+- POST /api/shop/invoices        (kirim tembusan nota grosir & ritel)
 ```
 
-## Pembagian Tugas Sistem
+## Pembagian Tugas & Hierarki 3 Peran Sistem
 
-| Data & Peran | Disimpan & Dikelola di |
+| Peran & Data | Disimpan & Dikelola di |
 |---|---|
-| Katalog paket, data pesanan, arsip bukti transfer, akun admin cadangan | **WIDS Shop (`:8080`)** — SQLite toko |
+| **Admin Master WIDS**, pembuatan akun **Admin Pengelola WIDS Shop**, kode voucher terkunci node, kebijakan router ESP32, serta **Buku Besar Semua Nota** (grosir & ritel) | **OVERSEE (`:8000`)** — SQLite utama & ESP32 |
+| **Admin Pengelola WIDS Shop** (login terintegrasi OVERSEE): verifikasi KYC mitra kasir (KTP & foto diri), penetapan **1 Kasir = 1 Node**, persetujuan kuota stok voucher sesuai pembayaran, dan manajemen paket | **WIDS Shop (`:8080`)** — SQLite toko |
+| **Mitra Kasir** (daftar mandiri & disetujui Pengelola): pengajuan kuota stok voucher + bukti transfer, penjualan pelanggan (*walk-in* & online) pada Node miliknya dengan pemotongan stok otomatis, dan buku kas Pemasukan vs Pengeluaran | **WIDS Shop (`:8080`)** — SQLite toko |
 | Verifikasi OCR bukti transfer, pengecekan akun kasir resmi, anti-duplikat SHA-256, dan *webhook* pelunasan | **Payment Gateway Simulator (`127.0.0.1:8090`)** — SQLite gateway (privat) |
-| Kode voucher, masa aktif, penguncian MAC perangkat, kebijakan router & captive portal | **OVERSEE (`:8000`)** — SQLite utama & ESP32 |
 
 WIDS Shop tidak memiliki akses langsung ke database OVERSEE maupun database Payment Gateway; seluruh komunikasi berjalan melalui API terautentikasi (`GATEWAY_API_KEY`, `GATEWAY_WEBHOOK_SECRET`, dan `WIDS_SHOP_API_KEY`).
 
 ---
 
-## 1. Alur Transaksi (Otomatis Berbasis OCR + Fallback Manual)
+## 1. Alur Operasional (B2B Stok Mitra & B2C Pelanggan)
 
-1. **Pemesanan & Registrasi Tagihan:** Pelanggan membuka landing page (baik dari Wi-Fi `ESP-Router` melalui *Walled Garden* port `8080` maupun lewat Cloudflare Tunnel), memilih paket, lalu mengisi nama dan nomor WhatsApp. WIDS Shop membuat pesanan (12 karakter acak) dan secara otomatis mendaftarkan tagihan ke **Payment Gateway (`127.0.0.1:8090`)**.
-2. **Pembayaran & Unggah Bukti Lokal:** Halaman pesanan menampilkan QRIS/rekening kasir resmi dan formulir unggah foto struk/screenshot. Pelanggan mengunggah bukti bayar langsung di halaman pesanan.
-3. **Verifikasi Otomatis OCR & Akun Kasir (`:8090`):** Backend WIDS Shop meneruskan file bukti bayar secara privat ke `POST /api/transactions/{trxId}/submit-proof` di port `8090`. Gateway memindai gambar dengan **Tesseract OCR** untuk memastikan:
-   - File gambar belum pernah dipakai pada transaksi lain (*anti-replay* `SHA-256`).
-   - Terbaca kata kunci transaksi berhasil (`BERHASIL`, `SUKSES`, `LUNAS`, `QRIS`, dll.).
-   - Nominal yang tercetak cocok persis dengan harga paket pesanan.
-   - Identitas penerima/rekening tujuan cocok dengan daftar akun kasir resmi (`GATEWAY_RECIPIENT_ACCOUNTS`).
-   Jika salah satu gagal, bukti langsung ditolak dengan pesan alasan spesifik dari OCR.
-4. **Webhook & Penerbitan Voucher Instan:** Jika bukti lolos verifikasi OCR, Payment Gateway mengubah status menjadi `SETTLED` dan mengirimkan *webhook* bertanda tangan **HMAC-SHA256** ke `POST /api/payment/webhook` di WIDS Shop. Toko memvalidasi *signature*, menandai pesanan lunas, lalu langsung memanggil `POST /api/shop/vouchers` di **OVERSEE (`:8000`)** untuk menerbitkan kode voucher.
-5. **Aktivasi Internet:** Halaman pesanan pelanggan (yang melakukan *polling* JSON setiap 3 detik) langsung menampilkan kode voucher beserta tombol salin/login Wi-Fi tanpa perlu menunggu campur tangan admin.
-6. **Cadangan Manual (Fallback):** Apabila server Payment Gateway (`:8090`) sedang tidak aktif, pesanan tetap masuk ke panel `/admin/pesanan` dan dapat dikonfirmasi manual oleh admin melalui tombol **Sudah dibayar**.
+### A. Pendaftaran Mitra Kasir & Kulakan Stok Voucher
+1. **Akun Admin Pengelola:** Admin Master di **OVERSEE (`:8000`)** membuatkan akun **Admin Pengelola WIDS Shop**, yang dipakai untuk masuk ke `/admin/login` di port `8080`.
+2. **Pendaftaran Mitra Kasir:** Calon mitra kasir mendaftar di `/kasir/daftar` dengan mengisi nama, NIK (16 digit), email, nomor WhatsApp, alamat, serta mengunggah foto KTP dan foto diri (*selfie*).
+3. **Verifikasi & Penempatan Node (`1 Kasir = 1 Node`):** Admin Pengelola memeriksa berkas KYC di `/admin/mitra-kasir`, menyetujui akun, dan menetapkan **1 Node** khusus untuk mitra tersebut (satu Node hanya dapat dipegang oleh satu mitra kasir aktif).
+4. **Request Kuota Stok Voucher:** Mitra kasir mengajukan permintaan kuota voucher per paket di `/admin/stok-voucher` disertai nominal transfer dan bukti bayar. Admin Pengelola memverifikasi pembayaran, menyesuaikan jumlah kuota voucher yang disetujui (`approved_qty`) sesuai uang yang masuk, lalu menambahkan kuota ke stok kasir (`cashier_stocks`) sekaligus mengirim tembusan **Nota Grosir** ke **OVERSEE (`:8000`)**.
 
-> **Tahan Gangguan (Idempoten):** Bila OVERSEE sedang tidak aktif saat pelunasan diterima, status lunas tetap tersimpan dan tombol **Terbitkan ulang** tersedia di panel admin. Penerbitan ulang aman karena OVERSEE mengenali kode pesanan (`external_ref`) yang sama sehingga tidak akan membuat voucher ganda.
+### B. Transaksi Pelanggan (Cek Stok Node + Otomatis OCR + Fallback Manual)
+1. **Pengecekan Stok Node & Pemesanan:** Pelanggan membuka landing page (melalui *Walled Garden* port `8080` di Wi-Fi `ESP-Router` maupun akses publik), memilih paket, lalu memilih lokasi Wi-Fi (*Node*). Sistem langsung menampilkan sisa kuota voucher pada Node tersebut dan mengunci tombol pemesanan bila stok sedang habis (`0`). Setelah diisi, WIDS Shop membuat pesanan dan mendaftarkan tagihan ke **Payment Gateway (`127.0.0.1:8090`)**.
+2. **Pembayaran & Unggah Bukti Lokal:** Halaman pesanan menampilkan QRIS/rekening resmi dan formulir unggah foto struk/screenshot. Pelanggan mengunggah bukti bayar langsung di halaman pesanan.
+3. **Verifikasi Otomatis OCR & Akun Kasir (`:8090`):** Backend WIDS Shop meneruskan file bukti bayar secara privat ke `POST /api/transactions/{trxId}/submit-proof` di port `8090`. Gateway memindai gambar dengan **Tesseract OCR** untuk memastikan keunikan file (`SHA-256`), kata kunci transaksi berhasil (`BERHASIL`, `SUKSES`, `LUNAS`, `QRIS`, dll.), kecocokan nominal harga paket, dan identitas penerima resmi (`GATEWAY_RECIPIENT_ACCOUNTS`).
+4. **Webhook, Potong Stok & Penerbitan Voucher Terkunci Node:** Jika bukti lolos verifikasi OCR, Payment Gateway mengirim *webhook* bertanda tangan **HMAC-SHA256** ke `POST /api/payment/webhook` di WIDS Shop. Toko menandai pesanan lunas, **memotong 1 stok kuota mitra kasir pemegang Node terkait**, memanggil `POST /api/shop/vouchers` (dengan `node_code`) ke **OVERSEE (`:8000`)** untuk menerbitkan kode voucher yang terkunci pada Node tersebut, serta mengirim tembusan **Nota Ritel** ke buku besar OVERSEE.
+5. **Aktivasi Internet:** Halaman pesanan pelanggan (*polling* JSON setiap 3 detik) langsung menampilkan kode voucher beserta tombol salin/login Wi-Fi.
+6. **Cadangan Manual & Transaksi Tunai (*Walk-In*):** Mitra kasir atau Admin Pengelola juga dapat melayani pembelian tunai langsung (*walk-in*) maupun mengonfirmasi pembayaran manual di `/admin/pesanan` (selama sisa kuota stok paket kasir mencukupi).
+
+> **Tahan Gangguan (Idempoten):** Bila OVERSEE sedang tidak aktif saat pelunasan diterima, status lunas tetap tersimpan dan tombol **Terbitkan ulang** tersedia di panel admin tanpa risiko menerbitkan voucher ganda karena OVERSEE mengenali `external_ref` (kode pesanan) yang sama.
 
 ---
 
@@ -52,7 +59,7 @@ WIDS Shop tidak memiliki akses langsung ke database OVERSEE maupun database Paym
 - **PHP ^8.3** dan **Composer** (versi yang sama dengan OVERSEE)
 - Ekstensi **`pdo_sqlite`**, **`fileinfo`**, dan **`curl`** (untuk komunikasi HTTP ke Gateway & OVERSEE)
 - **Tesseract OCR** (`tesseract`, `tesseract-data-ind`, `tesseract-data-eng`) terpasang di server yang menjalankan Payment Gateway (`:8090`)
-- **Tidak perlu Node/npm:** seluruh gaya tampilan (CSS) dan skrip polling tertanam langsung di template Blade tanpa CDN atau font eksternal sehingga tetap tampil sempurna di dalam *captive portal* sebelum pelanggan memiliki internet.
+- **Tidak perlu Node/npm:** seluruh gaya tampilan (CSS) dan skrip tertanam langsung di proyek tanpa CDN atau font eksternal sehingga tetap tampil sempurna di dalam *captive portal* sebelum pelanggan memiliki internet.
 
 ---
 
@@ -78,8 +85,8 @@ php artisan migrate
 php artisan storage:link
 php artisan db:seed --class=PackageSeeder
 
-# 6. Buat akun admin/kasir cadangan toko
-php artisan shop:admin-create admin@contoh.com --name="Admin Toko"
+# 6. (Opsional) Buat akun admin cadangan lokal jika OVERSEE belum terhubung
+php artisan shop:admin-create admin@contoh.com --name="Admin Cadangan"
 
 # 7. Jalankan server di port 8080 (bersamaan dengan OVERSEE :8000 dan Gateway :8090)
 php artisan serve --host=0.0.0.0 --port=8080
@@ -104,25 +111,31 @@ Setelah mengubah `.env`, selalu jalankan `php artisan config:clear`.
 | `SHOP_WIFI_NAME` | Nama SSID Wi-Fi yang dipancarkan ESP32 (mis. `ESP-Router`) |
 | `SHOP_PORTAL_URL` | Tujuan tombol **Login Wi-Fi Sekarang**. Disarankan `http://192.168.50.1` agar melewati gateway ESP32 sehingga MAC perangkat ikut terbaca otomatis |
 | `SHOP_PORTAL_PORT`, `SHOP_PORTAL_PATH` | Cadangan port (`8000`) dan path (`/hotspot/login`) jika `SHOP_PORTAL_URL` dikosongkan |
-| `SHOP_BANK_NAME`, `SHOP_BANK_ACCOUNT`, `SHOP_BANK_HOLDER` | Detail rekening/e-wallet kasir resmi (samakan dengan `GATEWAY_RECIPIENT_ACCOUNTS` di `.env` port `8090`) |
+| `SHOP_BANK_NAME`, `SHOP_BANK_ACCOUNT`, `SHOP_BANK_HOLDER` | Detail rekening/e-wallet resmi (samakan dengan `GATEWAY_RECIPIENT_ACCOUNTS` di `.env` port `8090`) |
 | `SHOP_QRIS_IMAGE` | Nama file gambar QRIS di folder `public/` (mis. `qris.png`), kosongkan bila tidak ada |
 | `SHOP_CONTACT_WA` | Nomor WhatsApp admin (format `628...`) untuk tombol bantuan alternatif |
-| `SHOP_TELEGRAM_BOT_TOKEN`, `SHOP_TELEGRAM_CHAT_ID` | Token bot & Chat ID Telegram untuk notifikasi pesanan baru dan unggahan bukti bayar (opsional) |
+| `SHOP_TELEGRAM_BOT_TOKEN`, `SHOP_TELEGRAM_CHAT_ID` | Token bot & Chat ID Telegram untuk notifikasi pendaftaran mitra, pengajuan stok, pesanan baru, dan bukti bayar (opsional) |
 
 ---
 
-## 5. Mengelola Toko
+## 5. Mengelola Toko & Operasional Mitra
 
-Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk ke panel pengelola:
+Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk menggunakan akun **Admin Pengelola** (yang dibuat dari OVERSEE) maupun akun **Mitra Kasir** (yang sudah disetujui Pengelola):
 
 - **Pesanan (`/admin/pesanan`):**
-  - Filter berdasarkan tab **Menunggu**, **Lunas**, **Ditolak**, dan **Semua**.
-  - Klik **Lihat Bukti** untuk memeriksa pratinjau foto struk transfer yang diunggah pelanggan.
-  - Pesanan yang lolos OCR pada port `8090` akan otomatis berpindah ke tab **Lunas** dan sudah memiliki kode voucher tanpa perlu diklik manual.
-  - Tombol **Sudah dibayar**, **Tolak**, atau **Terbitkan ulang** tetap tersedia sebagai kendali cadangan admin.
-- **Kelola Paket (`/admin/paket`):**
+  - Mitra kasir hanya melihat dan memproses pesanan pada **Node** miliknya sendiri; Admin Pengelola dapat memantau seluruh pesanan.
+  - Mendukung input penjualan tunai langsung di tempat (**Walk-In**) dan verifikasi bukti transfer manual.
+  - Setiap voucher yang terbit otomatis memotong 1 kuota stok paket pada mitra kasir Node terkait dan mengirim tembusan nota ritel ke OVERSEE.
+- **Stok & Request Voucher (`/admin/stok-voucher`):**
+  - **Mitra Kasir:** melihat sisa kuota voucher per paket dan mengajukan permintaan stok baru disertai nominal transfer & foto bukti bayar.
+  - **Admin Pengelola:** memeriksa bukti transfer, menetapkan jumlah voucher yang diberikan sesuai pembayaran yang masuk, dan menyetujui alokasi stok (otomatis mengirim nota grosir ke OVERSEE).
+- **Laporan Keuangan (`/admin/keuangan`):**
+  - **Mitra Kasir:** buku kas **Pemasukan** (hasil penjualan voucher) vs **Pengeluaran** (setoran kulakan kuota stok ke Admin Pengelola) beserta selisih bersih.
+  - **Admin Pengelola:** rekap seluruh mitra kasir, sisa kuota masing-masing node, total setoran grosir, dan omzet ritel lapangan.
+- **Mitra Kasir (`/admin/mitra-kasir` — khusus Admin Pengelola):**
+  - Audit foto KTP dan foto diri (*selfie*) pendaftar mitra, persetujuan/penolakan akun, serta penempatan **1 Kasir = 1 Node**.
+- **Kelola Paket (`/admin/paket` — khusus Admin Pengelola):**
   - Tambah, ubah, aktifkan/nonaktifkan, atau hapus paket internet (durasi 5 hingga 10.080 menit sesuai batas OVERSEE).
-  - Perubahan atau penghapusan paket tidak memengaruhi riwayat pesanan lama karena detail paket disalin ke setiap transaksi.
 
 ---
 
@@ -131,15 +144,19 @@ Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk ke panel pengelola:
 | Metode | URL | Fungsi |
 |---|---|---|
 | `GET` | `/` | Landing page dan daftar paket aktif |
-| `GET` / `POST` | `/paket/{id}/pesan` | Formulir pemesanan voucher & pendaftaran transaksi ke Gateway (`:8090`) |
-| `GET` | `/pesanan/{kode}` | Status pesanan, QRIS/rekening kasir, unggah bukti, dan tampilan kode voucher |
+| `GET` / `POST` | `/paket/{id}/pesan` | Formulir pemesanan voucher, pengecekan stok per Node & pendaftaran transaksi ke Gateway (`:8090`) |
+| `GET` | `/pesanan/{kode}` | Status pesanan, QRIS/rekening, unggah bukti bayar, dan tampilan kode voucher |
 | `GET` | `/pesanan/{kode}/status` | Endpoint JSON ringan untuk *fast polling* otomatis setiap 3 detik |
 | `POST` | `/pesanan/{kode}/bukti` | Unggah foto bukti bayar lokal & teruskan ke endpoint OCR Payment Gateway (`:8090`) |
 | `POST` | `/api/payment/webhook` | Penerima *callback* pelunasan bertanda tangan HMAC-SHA256 dari Payment Gateway (`:8090`) |
 | `GET` / `POST` | `/cek` | Cek status dan sisa waktu aktif voucher |
-| `GET` / `POST` | `/admin/login` | Halaman masuk admin/kasir toko |
-| `GET` | `/admin/pesanan` | Manajemen pesanan, audit bukti bayar, dan penerbitan ulang voucher |
-| `GET` | `/admin/paket` | Manajemen katalog paket Wi-Fi |
+| `GET` / `POST` | `/kasir/daftar` | Formulir pendaftaran mandiri Mitra Kasir (NIK, alamat, KTP & foto diri) |
+| `GET` / `POST` | `/admin/login` | Halaman masuk Admin Pengelola (SSO OVERSEE) & Mitra Kasir |
+| `GET` | `/admin/pesanan` | Manajemen pesanan pelanggan, transaksi *walk-in*, dan penerbitan voucher |
+| `GET` / `POST` | `/admin/stok-voucher` | Pengajuan kuota stok voucher oleh kasir & persetujuan kuota oleh Admin Pengelola |
+| `GET` | `/admin/keuangan` | Laporan buku kas Pemasukan & Pengeluaran kasir / rekap mitra pengelola |
+| `GET` | `/admin/mitra-kasir` | Verifikasi KYC mitra kasir & penempatan 1 Node (khusus Admin Pengelola) |
+| `GET` | `/admin/paket` | Manajemen katalog paket Wi-Fi (khusus Admin Pengelola) |
 
 ---
 
@@ -149,11 +166,12 @@ Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk ke panel pengelola:
 php artisan test
 ```
 
-Untuk pengujian *end-to-end* alur pembayaran otomatis:
+Untuk pengujian *end-to-end* alur B2B stok mitra hingga pembelian pelanggan:
 1. Pastikan ketiga server berjalan bersamaan (`OVERSEE :8000`, `WIDS Shop :8080`, dan `Payment Gateway :8090`).
-2. Buat pesanan baru pada katalog **WIDS Shop (`:8080`)**.
-3. Unggah gambar struk pembayaran yang memuat kata kunci transaksi berhasil, nominal yang pas, dan nama/nomor akun kasir resmi yang terdaftar pada `GATEWAY_RECIPIENT_ACCOUNTS`.
-4. Dalam ~1 detik, OCR memvalidasi struk, menembak *webhook* ke `:8080`, menerbitkan voucher dari `:8000`, dan halaman pesanan otomatis memuat ulang menampilkan kode voucher aktif.
+2. Buat akun **Admin Pengelola** di **OVERSEE (`:8000`)**, lalu login ke **WIDS Shop (`:8080/admin/login`)**.
+3. Daftarkan akun **Mitra Kasir** lewat `/kasir/daftar`, setujui melalui `/admin/mitra-kasir`, dan tetapkan pada **1 Node** aktif.
+4. Login sebagai Mitra Kasir, ajukan request stok kuota voucher di `/admin/stok-voucher`, lalu setujui sebagai Admin Pengelola hingga sisa stok kasir bertambah (`> 0`).
+5. Buka etalase pelanggan (`/`), pilih paket dan Node yang telah memiliki stok, buat pesanan, dan unggah struk transfer valid; sistem akan memverifikasi OCR, memotong 1 stok kuota kasir, menerbitkan voucher terkunci Node dari `:8000`, serta mencatat nota grosir dan ritel ke OVERSEE.
 
 ---
 
@@ -161,12 +179,13 @@ Untuk pengujian *end-to-end* alur pembayaran otomatis:
 
 | Gejala | Penyebab & Solusi |
 |---|---|
-| `no such column: proof_path` saat unggah bukti | Jalankan `php artisan migrate` di proyek **WIDS Shop (`:8080`)** untuk menambahkan kolom bukti bayar pada tabel `orders`. |
-| Bukti bayar selalu ditolak dengan *"Penerima pada bukti transfer tidak cocok dengan akun kasir resmi"* | Pastikan nama merchant QRIS atau nomor rekening kasir yang tertera di struk sudah ditambahkan ke `GATEWAY_RECIPIENT_ACCOUNTS` di `.env` proyek ketiga (`:8090`). |
+| Tombol **Buat pesanan** nonaktif dengan pesan *"Stok habis di lokasi ini"* | Mitra kasir pada Node tersebut belum memiliki kuota stok (`0`) untuk paket yang dipilih. Kasir perlu mengajukan request stok di `/admin/stok-voucher` dan disetujui Admin Pengelola. |
+| Akun kasir ditolak login dengan pesan menunggu verifikasi / belum ada Node | Admin Pengelola belum menyetujui pendaftar di `/admin/mitra-kasir` atau belum memilihkan lokasi Node untuk kasir tersebut. |
+| Admin Pengelola gagal login di `/admin/login` | Pastikan akun sudah dibuat dari dasbor **OVERSEE (`:8000/shop-admins`)**, server OVERSEE sedang berjalan, dan `WIDS_SHOP_API_KEY` di kedua `.env` identik. |
+| Bukti bayar selalu ditolak dengan *"Penerima pada bukti transfer tidak cocok dengan akun kasir resmi"* | Pastikan nama merchant QRIS atau nomor rekening yang tertera di struk sudah ditambahkan ke `GATEWAY_RECIPIENT_ACCOUNTS` di `.env` proyek ketiga (`:8090`). |
 | Bukti bayar ditolak dengan *"Bukti pembayaran ini sudah pernah digunakan"* | Sistem menolak foto struk identik (hash `SHA-256` sama) untuk mencegah penggunaan ulang bukti transfer. Gunakan bukti transaksi baru. |
 | Muncul *"Server WIDS tidak dapat dihubungi"* saat penerbitan voucher | Server OVERSEE (`:8000`) belum dijalankan atau `WIDS_API_URL` salah. Jalankan OVERSEE lalu klik **Terbitkan ulang** di panel admin. |
-| *"WIDS menolak permintaan (HTTP 401)"* | Nilai `WIDS_SHOP_API_KEY` di `.env` WIDS Shop dan OVERSEE berbeda. Samakan lalu jalankan `php artisan config:clear` di kedua proyek. |
-| Foto bukti transfer gagal tampil di panel admin | Jalankan `php artisan storage:link` dan pastikan folder `storage/app/public` dapat ditulis oleh server. |
+| Foto KTP, selfie, atau bukti transfer gagal tampil di panel admin | Jalankan `php artisan storage:link` dan pastikan folder `storage/app/public` dapat ditulis oleh server. |
 | Pelanggan tidak bisa membuka toko dari Wi-Fi `ESP-Router` | Port `8080` (`SHOP_PORT`) belum diizinkan pada *Walled Garden* firmware ESP32, atau terblokir firewall laptop (`firewalld`/`ufw`). |
 | `attempt to write a readonly database` | Beri izin tulis pada folder database dan storage: `chmod -R ug+rw database storage bootstrap/cache`. |
 | Waktu berakhir voucher bergeser beberapa jam | Samakan `APP_TIMEZONE=Asia/Jakarta` di `.env` WIDS Shop, Payment Gateway, dan OVERSEE. |
@@ -179,16 +198,10 @@ Untuk pengujian *end-to-end* alur pembayaran otomatis:
   - `WIDS_SHOP_API_KEY`, `GATEWAY_API_KEY`, dan `GATEWAY_WEBHOOK_SECRET` hanya dipakai dalam komunikasi *server-to-server* dan tidak pernah dikirim ke browser pelanggan.
   - Server Payment Gateway (`127.0.0.1:8090`) terisolasi di jaringan lokal (`localhost`) tanpa perlu diekspos ke internet publik.
   - Verifikasi *webhook* dari Payment Gateway dilindungi tanda tangan kriptografi **HMAC-SHA256** (`hash_equals`) untuk mencegah pemalsuan status lunas.
-  - Kode pesanan menggunakan 12 karakter acak; akses halaman pesanan dibatasi 30 permintaan/menit per IP.
-  - Unggahan bukti bayar divalidasi ketat (hanya gambar `jpg`, `jpeg`, `png`, `webp` maksimal 4 MB), diperiksa keunikan hash `SHA-256`, dipindai OCR, dan dibatasi 10 unggahan/menit per IP.
-  - Pemesanan dibatasi 5 permintaan/menit per IP dengan maksimal 3 pesanan berstatus *menunggu* per nomor WhatsApp.
-  - Pengecekan sisa waktu (`/cek`) dibatasi 10 permintaan/menit per IP dan tidak menampilkan alamat MAC pengguna.
-  - Login admin dibatasi 5 percobaan/menit.
+  - Isolasi operasional per Node memastikan kasir hanya dapat melayani pesanan dan memotong stok pada **1 Node** tempat ia ditugaskan, dan voucher yang terbit tidak dapat digunakan di Node lain.
+  - Unggahan dokumen KYC mitra kasir dan bukti bayar pelanggan divalidasi ketat (hanya gambar `jpg`, `jpeg`, `png`, `webp` maksimal 4 MB), diperiksa keunikan hash `SHA-256`, dipindai OCR, dan dibatasi *rate limiter*.
+  - Login admin/kasir dibatasi 5 percobaan/menit dan pendaftaran kasir dibatasi 5 permintaan/menit per IP.
 - **Batasan & Catatan Operasional:**
-  - Akurasi pembacaan Tesseract OCR bergantung pada ketajaman gambar struk/screenshot yang diunggah; apabila pelanggan mengunggah foto buram yang gagal terbaca otomatis, admin tetap dapat memverifikasi dan menyetujuinya secara manual lewat panel `/admin/pesanan`.
+  - Akurasi pembacaan Tesseract OCR bergantung pada ketajaman gambar struk/screenshot yang diunggah; apabila pelanggan mengunggah foto buram yang gagal terbaca otomatis, mitra kasir atau pengelola tetap dapat memverifikasi dan menyetujuinya secara manual lewat panel `/admin/pesanan`.
   - Akses pelanggan dari dalam jaringan Wi-Fi `ESP-Router` menggunakan HTTP lokal (`:8080` dan `:8000`) karena *Walled Garden* ESP32 menyaring paket berdasarkan IP dan port tujuan.
   - Sebelum digunakan secara publik di internet (misalnya lewat *reverse proxy* atau Cloudflare Tunnel), atur `APP_ENV=production` dan `APP_DEBUG=false`.
-
-Sebelum menggunakan, Terlebih dahulu lakukan instalasi Projec berikut :
-1. https://github.com/yaniss-sudo/PaymentsMonitoringSederhana
-2. https://github.com/yaniss-sudo/monitoringsederhana
