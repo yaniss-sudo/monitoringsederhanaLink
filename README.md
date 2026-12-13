@@ -79,24 +79,34 @@ php artisan key:generate
 # 4. Buat API key untuk OVERSEE dan Payment Gateway
 php -r "echo bin2hex(random_bytes(24)) . PHP_EOL;"
 
-# 5. Siapkan database SQLite sendiri, migrasi, storage link, dan paket awal
+# 5. Siapkan database SQLite sendiri, migrasi, storage link, dan data dummy awal
 touch database/database.sqlite
-php artisan migrate
+php artisan migrate --seed
 php artisan storage:link
-php artisan db:seed --class=PackageSeeder
 
-# 6. (Opsional) Buat akun admin cadangan lokal jika OVERSEE belum terhubung
-php artisan shop:admin-create admin@contoh.com --name="Admin Cadangan"
-
-# 7. Jalankan server di port 8080 (bersamaan dengan OVERSEE :8000 dan Gateway :8090)
+# 6. Jalankan server di port 8080 (bersamaan dengan OVERSEE :8000 dan Gateway :8090)
 php artisan serve --host=0.0.0.0 --port=8080
 ```
 
-Pastikan pada sisi **OVERSEE (`:8000`)** endpoint `routes/shop_api.php` sudah aktif, pada **Payment Gateway (`127.0.0.1:8090`)** endpoint `POST /api/transactions/{trxId}/submit-proof` aktif, dan pada firmware **ESP32** port `8080` (`SHOP_PORT`) telah diizinkan di *Walled Garden*.
+Pastikan pada sisi **OVERSEE (`:8000`)** juga sudah dijalankan `php artisan migrate --seed` (agar Node 1 & 2 serta akun Pengelola sinkron), pada **Payment Gateway (`127.0.0.1:8090`)** endpoint `POST /api/transactions/{trxId}/submit-proof` aktif, dan pada firmware **ESP32** port `8080` (`SHOP_PORT`) telah diizinkan di *Walled Garden*.
 
 ---
 
-## 4. Konfigurasi `.env`
+## 4. Akun & Stok Dummy Bawaan (`db:seed`)
+
+Setelah menjalankan `php artisan migrate --seed`, tersedia data uji siap pakai di `http://localhost:8080/admin/login`:
+
+| Peran | Email | Kata Sandi | Keterangan |
+|---|---|---|---|
+| **Admin Pengelola Toko** | `pengelola@shop.local` | `password123` | Sinkron dengan akun `ShopAdmin` dari seeder OVERSEE |
+| **Mitra Kasir Node 1** | `kasir.lab@shop.local` | `password123` | Aktif pada **Node Lab Jaringan** (`1`), stok awal `10x` per paket |
+| **Mitra Kasir Node 2** | `kasir.kantin@shop.local` | `password123` | Aktif pada **Node Kantin Utama** (`2`), stok awal `10x` per paket |
+
+> **Peringatan Keamanan:** Ubah kata sandi seluruh akun dummy di atas (atau hapus akun dummy) sebelum menggunakan aplikasi secara publik.
+
+---
+
+## 5. Konfigurasi `.env`
 
 Setelah mengubah `.env`, selalu jalankan `php artisan config:clear`.
 
@@ -118,7 +128,7 @@ Setelah mengubah `.env`, selalu jalankan `php artisan config:clear`.
 
 ---
 
-## 5. Mengelola Toko & Operasional Mitra
+## 6. Mengelola Toko & Operasional Mitra
 
 Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk menggunakan akun **Admin Pengelola** (yang dibuat dari OVERSEE) maupun akun **Mitra Kasir** (yang sudah disetujui Pengelola):
 
@@ -139,7 +149,7 @@ Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk menggunakan akun **Admin 
 
 ---
 
-## 6. Referensi Rute
+## 7. Referensi Rute
 
 | Metode | URL | Fungsi |
 |---|---|---|
@@ -160,7 +170,7 @@ Buka `http://<IP-SERVER>:8080/admin/login` untuk masuk menggunakan akun **Admin 
 
 ---
 
-## 7. Pengujian
+## 8. Pengujian
 
 ```bash
 php artisan test
@@ -168,14 +178,13 @@ php artisan test
 
 Untuk pengujian *end-to-end* alur B2B stok mitra hingga pembelian pelanggan:
 1. Pastikan ketiga server berjalan bersamaan (`OVERSEE :8000`, `WIDS Shop :8080`, dan `Payment Gateway :8090`).
-2. Buat akun **Admin Pengelola** di **OVERSEE (`:8000`)**, lalu login ke **WIDS Shop (`:8080/admin/login`)**.
-3. Daftarkan akun **Mitra Kasir** lewat `/kasir/daftar`, setujui melalui `/admin/mitra-kasir`, dan tetapkan pada **1 Node** aktif.
-4. Login sebagai Mitra Kasir, ajukan request stok kuota voucher di `/admin/stok-voucher`, lalu setujui sebagai Admin Pengelola hingga sisa stok kasir bertambah (`> 0`).
-5. Buka etalase pelanggan (`/`), pilih paket dan Node yang telah memiliki stok, buat pesanan, dan unggah struk transfer valid; sistem akan memverifikasi OCR, memotong 1 stok kuota kasir, menerbitkan voucher terkunci Node dari `:8000`, serta mencatat nota grosir dan ritel ke OVERSEE.
+2. Login ke **WIDS Shop (`:8080/admin/login`)** menggunakan akun dummy `pengelola@shop.local` atau akun **Admin Pengelola** yang dibuat dari OVERSEE (`:8000`).
+3. Uji alur mitra kasir baru lewat `/kasir/daftar` -> setujui lewat `/admin/mitra-kasir` -> ajukan stok di `/admin/stok-voucher`, atau langsung gunakan akun mitra dummy (`kasir.lab@shop.local`) yang sudah memiliki stok awal.
+4. Buka etalase pelanggan (`/`), pilih paket dan Node yang memiliki stok (`> 0`), buat pesanan, dan unggah struk transfer valid; sistem akan memverifikasi OCR, memotong 1 stok kuota kasir, menerbitkan voucher terkunci Node dari `:8000`, serta mencatat nota grosir dan ritel ke OVERSEE.
 
 ---
 
-## 8. Troubleshooting
+## 9. Troubleshooting
 
 | Gejala | Penyebab & Solusi |
 |---|---|
@@ -192,7 +201,7 @@ Untuk pengujian *end-to-end* alur B2B stok mitra hingga pembelian pelanggan:
 
 ---
 
-## 9. Keamanan & Batasan
+## 10. Keamanan & Batasan
 
 - **Keamanan Aplikasi:**
   - `WIDS_SHOP_API_KEY`, `GATEWAY_API_KEY`, dan `GATEWAY_WEBHOOK_SECRET` hanya dipakai dalam komunikasi *server-to-server* dan tidak pernah dikirim ke browser pelanggan.
