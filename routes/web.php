@@ -12,10 +12,6 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\VoucherStatusController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/tes-403', fn () => abort(403, 'Hanya kasir atau admin yang dapat mengakses halaman ini.'));
-Route::get('/tes-429', fn () => abort(429));
-Route::get('/tes-419', fn () => abort(419));
-Route::get('/tes-500', fn () => abort(500));
 // ---------- Publik (pelanggan) ----------
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 
