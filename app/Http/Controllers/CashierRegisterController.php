@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Notifier;
+use App\Services\WidsClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class CashierRegisterController extends Controller
 {
@@ -14,7 +16,7 @@ class CashierRegisterController extends Controller
         return view('auth.cashier-register');
     }
 
-    public function store(Request $request, Notifier $notifier)
+    public function store(Request $request, Notifier $notifier, WidsClient $wids)
     {
         $data = $request->validate([
             'name'         => ['required', 'string', 'max:100'],
@@ -36,7 +38,7 @@ class CashierRegisterController extends Controller
         $ktpPath    = $request->file('ktp_photo')->store('cashiers/ktp', 'public');
         $selfiePath = $request->file('selfie_photo')->store('cashiers/selfie', 'public');
 
-        User::create([
+        $cashier = User::create([
             'name'        => trim($data['name']),
             'nik'         => $data['nik'],
             'email'       => strtolower(trim($data['email'])),
@@ -47,6 +49,17 @@ class CashierRegisterController extends Controller
             'password'    => Hash::make($data['password']),
             'role'        => User::ROLE_CASHIER,
             'status'      => User::STATUS_PENDING,
+        ]);
+
+        $wids->syncCashier([
+            'name'             => $cashier->name,
+            'email'            => $cashier->email,
+            'nik'              => $cashier->nik,
+            'phone'            => $cashier->phone,
+            'address'          => $cashier->address,
+            'ktp_photo_url'    => url(Storage::url($ktpPath)),
+            'selfie_photo_url' => url(Storage::url($selfiePath)),
+            'status'           => 'pending',
         ]);
 
         $notifier->send("🆕 *Pendaftaran Mitra Kasir Baru*\nNama: {$data['name']}\nNIK: {$data['nik']}\nWA: {$data['phone']}\nSilakan verifikasi KTP & tetapkan Node di panel Admin Pengelola.");

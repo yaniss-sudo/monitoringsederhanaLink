@@ -70,6 +70,18 @@ class WidsClient
     }
 
     /**
+     * Mengirim pendaftaran mitra kasir baru ke WIDS Master (port 8000).
+     */
+    public function syncCashier(array $payload): void
+    {
+        try {
+            $this->http()->post('/shop/cashiers/sync', $payload);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
      * Mengirim salinan nota (grosir maupun ritel) ke Buku Besar WIDS Master (port 8000).
      */
     public function sendInvoice(array $payload): void
